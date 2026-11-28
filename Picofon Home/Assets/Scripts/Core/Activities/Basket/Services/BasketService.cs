@@ -34,8 +34,9 @@ namespace Picofon.Activities.Basket.Services
                     cancellationToken: token
                 );
             }
-            catch (System.Exception)
+            catch (System.Exception e)
             {
+                PerformanceLog.LogError($"Network request failed with error: {e.Message}");
                 return ApiResult<T>.Fail("Network error occurred while fetching activities.");
 
                 // if (!GamePrefs.DebugMode)
