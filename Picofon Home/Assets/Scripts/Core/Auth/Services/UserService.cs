@@ -177,18 +177,30 @@ namespace Picofon.Core.Auth.Services
         /// Elimina la cuenta del usuario de la sesión actual (DELETE /auth/me).
         /// Contrato: docs/auth/eliminar-cuenta.md del backend.
         /// </summary>
-        public async UniTask<ApiResult> DeleteAccount(CancellationToken token = default)
+        public async UniTask<ApiResult> DeleteAccount(
+            string appleAuthorizationCode = null,
+            CancellationToken token = default
+        )
         {
             string url = $"{ApiConfig.BaseUrl}auth/me";
 
             UnityEngine.Debug.Log($"[DeleteAccount] DELETE {url}");
+
+            // Sign in with Apple: el backend revoca el acceso con este código.
+            System.Collections.Generic.Dictionary<string, string> headers = null;
+
+            if (!string.IsNullOrEmpty(appleAuthorizationCode))
+            {
+                headers = new() { ["X-Apple-Authorization-Code"] = appleAuthorizationCode };
+            }
 
             try
             {
                 await HttpClientUnity.DeleteAsyncBytes(
                     url: url,
                     timeoutSeconds: 20,
-                    cancellationToken: token
+                    cancellationToken: token,
+                    headers: headers
                 );
             }
             catch (UnityWebRequestException e)
