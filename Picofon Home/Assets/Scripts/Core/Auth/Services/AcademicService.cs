@@ -41,7 +41,8 @@ namespace Picofon.Core.Auth.Services
             CancellationToken token = default
         )
         {
-            string url = $"{ApiConfig.BaseUrl}/countries/get_active_countries";
+            // El endpoint pagina de 20 en 20: con más países se perdían los últimos.
+            string url = $"{ApiConfig.BaseUrl}/countries/get_active_countries?limit=100";
 
             byte[] rawResponse;
 
