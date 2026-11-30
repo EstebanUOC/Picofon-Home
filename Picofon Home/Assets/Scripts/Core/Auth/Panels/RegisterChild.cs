@@ -267,7 +267,7 @@ namespace Picofon.Core.Auth.Panels
             // (p. ej. Estados Unidos) saltaba una excepción y no se podía seguir.
             if (_gradeIndexes != null && _gradeDropdown.value < _gradeIndexes.Length)
             {
-                _childData.Grade = _gradeIndexes[_gradeDropdown.value];
+                _childData.GradeId = _gradeIndexes[_gradeDropdown.value];
             }
 
             if (
