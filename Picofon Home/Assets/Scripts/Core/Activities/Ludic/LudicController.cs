@@ -41,13 +41,21 @@ namespace Picofon.Activities
         private TMP_Text _shotsText;
         private TMP_Text _friendsText;
 
+        private AudioSource _music;
+        private AudioSource _sfx;
+        private AudioClip _shotClip;
+        private AudioClip _hitClip;
+        private AudioClip _poofClip;
+
         public void Start()
         {
             _cloudManager.OnCloudTouched += CloudTouched;
             _cannon.OnImpact += HandleImpact;
             _cloudManager.OnFriendFreed += RefreshHud;
+            _cloudManager.OnFriendFreed += PlayPoof;
 
             BuildHud();
+            SetUpAudio();
             LoadAsync().Forget();
         }
 
@@ -56,6 +64,42 @@ namespace Picofon.Activities
             _cloudManager.OnCloudTouched -= CloudTouched;
             _cannon.OnImpact -= HandleImpact;
             _cloudManager.OnFriendFreed -= RefreshHud;
+            _cloudManager.OnFriendFreed -= PlayPoof;
+        }
+
+        /// <summary>Música de fondo en bucle y efectos (Resources/Audio/Ludic).</summary>
+        private void SetUpAudio()
+        {
+            _shotClip = Resources.Load<AudioClip>("Audio/Ludic/ludic_shot");
+            _hitClip = Resources.Load<AudioClip>("Audio/Ludic/ludic_hit");
+            _poofClip = Resources.Load<AudioClip>("Audio/Ludic/ludic_poof");
+
+            _sfx = gameObject.AddComponent<AudioSource>();
+            _sfx.playOnAwake = false;
+
+            AudioClip music = Resources.Load<AudioClip>("Audio/Ludic/ludic_music");
+
+            if (music != null)
+            {
+                _music = gameObject.AddComponent<AudioSource>();
+                _music.clip = music;
+                _music.loop = true;
+                _music.volume = 0.25f;
+                _music.Play();
+            }
+        }
+
+        private void PlaySfx(AudioClip clip, float volume)
+        {
+            if (clip != null && _sfx != null)
+            {
+                _sfx.PlayOneShot(clip, volume);
+            }
+        }
+
+        private void PlayPoof()
+        {
+            PlaySfx(_poofClip, 0.9f);
         }
 
         private async UniTaskVoid LoadAsync()
@@ -99,11 +143,14 @@ namespace Picofon.Activities
 
             _shotsUsed++;
             RefreshHud();
+            PlaySfx(_shotClip, 0.7f);
             _cannon.Shoot(cloud);
         }
 
         private void HandleImpact()
         {
+            PlaySfx(_hitClip, 0.6f);
+
             if (_shots - _shotsUsed <= 0 || _cloudManager.RemainingClouds <= 0)
             {
                 EndAsync().Forget();
@@ -121,6 +168,11 @@ namespace Picofon.Activities
 
             // Deja ver al último amigo antes de salir.
             await UniTask.WaitForSeconds(EndDelaySeconds);
+
+            if (_music != null)
+            {
+                _music.Stop();
+            }
 
             if (_planId != 0)
             {
@@ -162,7 +214,7 @@ namespace Picofon.Activities
             if (_friendsText != null)
             {
                 int friends = _friendsTotalBefore + _cloudManager.FriendsFreed;
-                _friendsText.SetText(UiLanguage.Text($"Amigos liberados: {friends}", $"Amics alliberats: {friends}"));
+                _friendsText.SetText(friends.ToString());
             }
         }
 
@@ -196,7 +248,23 @@ namespace Picofon.Activities
                 rect.sizeDelta = new Vector2(90, 90);
             }
 
-            _friendsText = CreateText(canvasObject.transform, new Vector2(60, -150), 40, TextAlignmentOptions.Left);
+            // Contador de amigos liberados: Lluni pequeño + número.
+            Sprite lluni = Resources.Load<Sprite>("Images/CrossRiver/Lluni");
+
+            if (lluni != null)
+            {
+                GameObject icon = new("Lluni", typeof(Image));
+                icon.transform.SetParent(canvasObject.transform, false);
+                Image image = icon.GetComponent<Image>();
+                image.sprite = lluni;
+                image.preserveAspect = true;
+                RectTransform rect = icon.GetComponent<RectTransform>();
+                rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);
+                rect.anchoredPosition = new Vector2(60, -135);
+                rect.sizeDelta = new Vector2(90, 110);
+            }
+
+            _friendsText = CreateText(canvasObject.transform, new Vector2(170, -150), 64, TextAlignmentOptions.Left);
         }
 
         private static TMP_Text CreateText(Transform parent, Vector2 position, float size, TextAlignmentOptions alignment)
