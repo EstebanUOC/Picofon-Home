@@ -8,8 +8,8 @@ namespace Picofon.Activities.Segmentation
     using Picofon.Components;
     using Picofon.Core.Auth;
     using Picofon.Core.MapPath;
-    using Picofon.Core.Session.Models;
     using Picofon.Core.Network;
+    using Picofon.Core.Session.Models;
     using Picofon.Utils;
     using PrimeTween;
     using TMPro;
@@ -112,6 +112,8 @@ namespace Picofon.Activities.Segmentation
 
         private bool _clueVisible = false;
 
+        private bool _interactable;
+
         private AudioClip _currentWordClip;
 
         private AudioClip _currentFingersClip;
@@ -147,6 +149,16 @@ namespace Picofon.Activities.Segmentation
             AudioManager.Instance?.UnloadAudios();
         }
 
+        public void EnableInteraction()
+        {
+            _interactable = true;
+        }
+
+        public void DisableInteraction()
+        {
+            _interactable = false;
+        }
+
         public async void Start()
         {
             SceneOrientationHelper.LockToLandscape();
@@ -162,7 +174,11 @@ namespace Picofon.Activities.Segmentation
             {
                 skill = ActivitySkill.Initial;
                 language = LanguageID.Spanish;
-                @params = new ActivityRequestParams { PlanId = 454, ChildId = "273343238" };
+                @params = new ActivityRequestParams
+                {
+                    PlanId = 626,
+                    ChildId = "c34d6b9c-a887-4236-a7cc-5e63355e568f",
+                };
                 PerformanceLog.LogWarning("Using default parameters for testing in Unity Editor.");
             }
 #endif
@@ -245,6 +261,8 @@ namespace Picofon.Activities.Segmentation
             _imageButton.Interactable = true;
 
             _sessionManager.StartTime();
+
+            EnableInteraction();
         }
 
         private void PositionUI()
@@ -509,6 +527,8 @@ namespace Picofon.Activities.Segmentation
             _imageButton.Interactable = true;
 
             _isMinimized = false;
+
+            EnableInteraction();
         }
 
         private async UniTaskVoid PlayWordAudio()
@@ -540,6 +560,13 @@ namespace Picofon.Activities.Segmentation
 
         private void HandleAnswer(bool isYes)
         {
+            // Un doble toque (botón físico + botón de respuesta) no debe
+            // contar dos respuestas.
+            if (!_interactable)
+                return;
+
+            DisableInteraction();
+
             _answerCount++;
 
             _yesButton.Interactable = false;
@@ -584,6 +611,8 @@ namespace Picofon.Activities.Segmentation
                 SetupRound();
 
                 _sessionManager.StartTime();
+
+                EnableInteraction();
             }
             else
             {
