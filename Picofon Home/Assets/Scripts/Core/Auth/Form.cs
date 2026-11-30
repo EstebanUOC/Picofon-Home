@@ -64,9 +64,8 @@ namespace Picofon.Core.Auth
                 LastName = _fields[ChildFields.LastName].GetData(),
                 BirthDate = _fields[ChildFields.BirthDate].GetData(),
                 Disorder = _fields[ChildFields.Disorder].GetData(),
-                School = _fields[ChildFields.School].GetData(),
                 LanguagePreference = int.Parse(_fields[ChildFields.Language].GetData()),
-                Grade = int.Parse(_fields[ChildFields.Grade].GetData()),
+                GradeId = int.Parse(_fields[ChildFields.Grade].GetData()),
                 CenterId = int.Parse(_fields[ChildFields.Center].GetData()),
             };
 

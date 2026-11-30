@@ -12,7 +12,8 @@
         "UnityEngine.UI",
         "Unity.Localization",
         "Dreamteck.Splines",
-        "Dreamteck.Utilities"
+        "Dreamteck.Utilities",
+        "AppleAuth"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

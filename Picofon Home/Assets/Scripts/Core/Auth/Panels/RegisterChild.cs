@@ -141,6 +141,15 @@ namespace Picofon.Core.Auth.Panels
             _subtitleText.SetText(
                 LocalizationSettings.StringDatabase.GetLocalizedString("UI", "REG-SUB")
             );
+
+            // Puntos 17 y 18: un niño nuevo se registra sin país, centro ni curso
+            // (el backend los admite vacíos). Se empieza en los datos personales.
+            _childData = new CreateChildDTO() { Relationship = UserRole.Parent };
+
+            _contentTransform.sizeDelta = _personalInfoGroup.sizeDelta;
+
+            _academicInfoGroup.gameObject.SetActive(false);
+            _personalInfoGroup.gameObject.SetActive(true);
         }
 
         private async UniTaskVoid LoadCountries()
@@ -248,19 +257,26 @@ namespace Picofon.Core.Auth.Panels
 
         private void HandleCenterSelect()
         {
-            int centerId = _centerIndexes[_centerDropdown.value];
-            int gradeId = _gradeIndexes[_gradeDropdown.value];
-
             _childData = new CreateChildDTO()
             {
-                Grade = gradeId,
                 Relationship = UserRole.Parent,
                 UserId = _authManager.CurrentUser.Id,
             };
 
-            if (!_noCenterToggle.IsSelected)
+            // Antes se leía el índice sin comprobar: con un país sin centros
+            // (p. ej. Estados Unidos) saltaba una excepción y no se podía seguir.
+            if (_gradeIndexes != null && _gradeDropdown.value < _gradeIndexes.Length)
             {
-                _childData.CenterId = centerId;
+                _childData.GradeId = _gradeIndexes[_gradeDropdown.value];
+            }
+
+            if (
+                !_noCenterToggle.IsSelected
+                && _centerIndexes != null
+                && _centerDropdown.value < _centerIndexes.Length
+            )
+            {
+                _childData.CenterId = _centerIndexes[_centerDropdown.value];
             }
 
             Tween.UISizeDelta(
@@ -275,6 +291,8 @@ namespace Picofon.Core.Auth.Panels
 
         private void HandlePersonalInfoSubmit()
         {
+            _childData.UserId ??= _authManager.CurrentUser.Id;
+
             _personalContent.SetData(_childData);
 
             Tween.UISizeDelta(

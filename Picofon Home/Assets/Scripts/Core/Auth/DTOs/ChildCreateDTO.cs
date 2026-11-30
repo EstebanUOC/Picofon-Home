@@ -12,11 +12,10 @@ namespace Picofon.Core.Auth.DTOs
 
         public string Disorder { get; set; }
 
-        public string School { get; set; }
-
         public int LanguagePreference { get; set; }
 
-        public int Grade { get; set; }
+        // Se envía como grade_id (antes "grade", que el backend ignoraba).
+        public int? GradeId { get; set; } = null;
 
         public int? CenterId { get; set; } = null;
 
