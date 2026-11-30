@@ -1,0 +1,6 @@
+<linker>
+  <!-- Sign in with Apple (com.lupidan.apple-signin-unity): el plugin
+       deserializa la respuesta nativa con JsonUtility; que IL2CPP no quite
+       sus tipos ni sus campos. -->
+  <assembly fullname="AppleAuth" preserve="all" />
+</linker>

@@ -105,6 +105,15 @@ namespace Picofon.Core.Auth.Panels
             bool catalan = LocalizationSettings.SelectedLocale != null
                 && LocalizationSettings.SelectedLocale.Identifier.Code.StartsWith("ca");
 
+            // El texto del botón venía localizado ("Continúa con Google"): se quita la
+            // localización para que no lo vuelva a escribir al cargar el idioma.
+            foreach (
+                UnityEngine.Localization.Components.LocalizeStringEvent localized in _loginButton.GetComponentsInChildren<UnityEngine.Localization.Components.LocalizeStringEvent>(true)
+            )
+            {
+                localized.enabled = false;
+            }
+
             foreach (TMP_Text text in _loginButton.GetComponentsInChildren<TMP_Text>(true))
             {
                 text.SetText(catalan ? "Continua amb Apple" : "Continuar con Apple");
@@ -163,9 +172,15 @@ namespace Picofon.Core.Auth.Panels
             }
             catch (Exception e)
             {
-                // Cancelar en la hoja de Apple también llega aquí.
+                // Cancelar en la hoja de Apple también llega aquí: entonces no se avisa.
                 PerformanceLog.LogError("<DEBUG> Apple sign-in failed, Error: " + e.Message);
                 _loginButton.EndLoading();
+
+                if (!e.Message.Contains("1001"))
+                {
+                    ShowLoginError("Apple: " + e.Message);
+                }
+
                 return;
             }
 
@@ -174,6 +189,7 @@ namespace Picofon.Core.Auth.Panels
             {
                 PerformanceLog.LogError("<DEBUG> Apple sign-in returned no identity token");
                 _loginButton.EndLoading();
+                ShowLoginError("Apple: sin identity token");
                 return;
             }
 
@@ -187,6 +203,21 @@ namespace Picofon.Core.Auth.Panels
             );
 
             await SignInWithFirebaseCredentialAsync(credential);
+        }
+
+        private void ShowLoginError(string detail)
+        {
+            ModalData modalData = new()
+            {
+                Title = "Error",
+                Message = UiLanguage.Text(
+                    $"No se ha podido iniciar sesión. Inténtalo de nuevo.\n({detail})",
+                    $"No s'ha pogut iniciar la sessió. Torna-ho a provar.\n({detail})"
+                ),
+                Panel = _panel,
+            };
+
+            _uiManager.ShowModal(modalData).Forget();
         }
 
         private static string GenerateNonce(int length = 32)
@@ -289,6 +320,9 @@ namespace Picofon.Core.Auth.Panels
                     "<DEBUG> Firebase authentication failed, Error: " + e.Message
                 );
                 _loginButton.EndLoading();
+#if UNITY_IOS
+                ShowLoginError("Firebase: " + e.Message);
+#endif
                 return;
             }
 
