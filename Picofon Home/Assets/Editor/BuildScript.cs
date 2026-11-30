@@ -36,6 +36,59 @@ public class BuildScript
         BuildPipeline.BuildPlayer(options);
     }
     /// <summary>
+    /// AAB firmado para Google Play (BUILD/Picofon-<versión>-<código>.aab).
+    /// Las contraseñas del keystore se leen de las variables de entorno
+    /// KEYSTORE_PASS y KEYALIAS_PASS (tools/android/build_android.sh las carga
+    /// de ~/.picofon/android-signing.env). Nunca se guardan en el proyecto.
+    /// Uso: Unity -batchmode -quit -projectPath "Picofon Home" -executeMethod BuildScript.BuildAndroidRelease
+    /// </summary>
+    public static void BuildAndroidRelease()
+    {
+        string keystorePass = Environment.GetEnvironmentVariable("KEYSTORE_PASS");
+        string keyaliasPass = Environment.GetEnvironmentVariable("KEYALIAS_PASS");
+
+        if (string.IsNullOrEmpty(keystorePass) || string.IsNullOrEmpty(keyaliasPass))
+        {
+            Debug.LogError("BuildAndroidRelease: faltan KEYSTORE_PASS o KEYALIAS_PASS.");
+            EditorApplication.Exit(1);
+            return;
+        }
+
+        EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
+
+        PlayerSettings.Android.useCustomKeystore = true;
+        PlayerSettings.Android.keystoreName = "Release/Keystore/picofon-release.keystore";
+        PlayerSettings.Android.keyaliasName = "picofon";
+        PlayerSettings.Android.keystorePass = keystorePass;
+        PlayerSettings.Android.keyaliasPass = keyaliasPass;
+        EditorUserBuildSettings.buildAppBundle = true;
+
+        AddressableAssetSettings.BuildPlayerContent();
+
+        string output =
+            $"BUILD/Picofon-{PlayerSettings.bundleVersion}-{PlayerSettings.Android.bundleVersionCode}.aab";
+
+        BuildPlayerOptions options = new()
+        {
+            scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray(),
+            locationPathName = output,
+            target = BuildTarget.Android,
+            options = BuildOptions.None,
+        };
+
+        var report = BuildPipeline.BuildPlayer(options);
+
+        // Las contraseñas no se quedan en memoria del editor ni en disco.
+        PlayerSettings.Android.keystorePass = string.Empty;
+        PlayerSettings.Android.keyaliasPass = string.Empty;
+
+        if (Application.isBatchMode && report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
+        {
+            EditorApplication.Exit(1);
+        }
+    }
+
+    /// <summary>
     /// Genera el proyecto Xcode en Builds/iOS (fuera de Assets, ignorado por git).
     /// Usa las escenas activas de Build Settings. Con el argumento -iosSimulator
     /// se genera para el SDK de simulador; sin el, para dispositivo (App Store).
