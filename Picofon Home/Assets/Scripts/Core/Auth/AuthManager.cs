@@ -14,6 +14,13 @@ namespace Picofon.Core.Auth
     using Google;
     using UnityEngine;
     using UnityEngine.Localization.Settings;
+#if UNITY_IOS
+    using System.Text;
+    using AppleAuth;
+    using AppleAuth.Enums;
+    using AppleAuth.Interfaces;
+    using AppleAuth.Native;
+#endif
 
     public struct InitializeData
     {
@@ -87,7 +94,11 @@ namespace Picofon.Core.Auth
         /// </summary>
         public async UniTask<bool> DeleteAccount()
         {
-            ApiResult result = await UserService.DeleteAccount();
+            // Sign in with Apple: se vuelve a pedir para obtener un authorization
+            // code fresco (caduca en 5 min) con el que el backend revoca el acceso.
+            string appleCode = await GetAppleAuthorizationCodeIfNeeded();
+
+            ApiResult result = await UserService.DeleteAccount(appleCode);
 
             Debug.Log($"[DeleteAccount] Primer intento: success={result.Success} message={result.Message}");
 
@@ -111,7 +122,7 @@ namespace Picofon.Core.Auth
 
                     if (login.Success && !login.Data.IsNewUser)
                     {
-                        result = await UserService.DeleteAccount();
+                        result = await UserService.DeleteAccount(appleCode);
                         Debug.Log($"[DeleteAccount] Reintento: success={result.Success} message={result.Message}");
                     }
                 }
@@ -129,6 +140,77 @@ namespace Picofon.Core.Auth
             Logout();
 
             return true;
+        }
+
+#if UNITY_IOS
+        private IAppleAuthManager _appleAuthManager;
+
+        public void Update()
+        {
+            _appleAuthManager?.Update();
+        }
+#endif
+
+        /// <summary>
+        /// Si el usuario entró con Apple, pide de nuevo Sign in with Apple y
+        /// devuelve el authorization code. En otro caso (o si cancela), null.
+        /// </summary>
+        private async UniTask<string> GetAppleAuthorizationCodeIfNeeded()
+        {
+#if UNITY_IOS
+            FirebaseUser firebaseUser = FirebaseAuth.DefaultInstance.CurrentUser;
+
+            if (firebaseUser == null || !AppleAuthManager.IsCurrentPlatformSupported)
+            {
+                return null;
+            }
+
+            bool isAppleUser = false;
+
+            foreach (IUserInfo info in firebaseUser.ProviderData)
+            {
+                if (info.ProviderId == "apple.com")
+                {
+                    isAppleUser = true;
+                    break;
+                }
+            }
+
+            if (!isAppleUser)
+            {
+                return null;
+            }
+
+            _appleAuthManager ??= new AppleAuthManager(new PayloadDeserializer());
+
+            var completion = new UniTaskCompletionSource<ICredential>();
+
+            _appleAuthManager.LoginWithAppleId(
+                new AppleAuthLoginArgs(LoginOptions.None),
+                credential => completion.TrySetResult(credential),
+                error => completion.TrySetException(new System.Exception(error?.ToString()))
+            );
+
+            try
+            {
+                ICredential credential = await completion.Task;
+
+                if (credential is IAppleIDCredential appleId && appleId.AuthorizationCode != null)
+                {
+                    return Encoding.UTF8.GetString(appleId.AuthorizationCode);
+                }
+            }
+            catch (System.Exception e)
+            {
+                // Si el usuario cancela, la cuenta se borra igual (sin revocar en Apple).
+                PerformanceLog.LogError($"[DeleteAccount] Apple re-auth failed: {e.Message}");
+            }
+
+            return null;
+#else
+            await UniTask.CompletedTask;
+            return null;
+#endif
         }
 
         public void SetCurrentUser(UserModel user)

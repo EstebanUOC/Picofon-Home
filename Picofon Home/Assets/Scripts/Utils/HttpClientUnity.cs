@@ -93,11 +93,20 @@ namespace Picofon.Utils
         public static async UniTask<byte[]> DeleteAsyncBytes(
             string url,
             int timeoutSeconds = 10,
-            CancellationToken cancellationToken = default
+            CancellationToken cancellationToken = default,
+            System.Collections.Generic.IDictionary<string, string> headers = null
         )
         {
             using var request = new UnityWebRequest(url, "DELETE");
             request.downloadHandler = new DownloadHandlerBuffer();
+
+            if (headers != null)
+            {
+                foreach (var header in headers)
+                {
+                    request.SetRequestHeader(header.Key, header.Value);
+                }
+            }
 
             request.timeout = timeoutSeconds;
 
