@@ -36,6 +36,11 @@ namespace Picofon.Core.Auth.Modals
 
             _creditsButton.OnClick += HandleCredits;
 
+            // Puntos 15 y 16: el menú de opciones ya no muestra los créditos
+            // ni la versión de la app (se oculta el bloque "Version" entero).
+            _creditsButton.gameObject.SetActive(false);
+            _versionText.transform.parent.gameObject.SetActive(false);
+
             string preferredLanguage = GamePrefs.PreferredLanguage;
 
             if (preferredLanguage[0] == 'C')
