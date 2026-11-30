@@ -202,13 +202,29 @@ namespace Picofon.Core.MapPath
 
             TherapyTemplate template = plan.TherapyTemplate;
 
-            if (plan.IsLudicScene || template == null)
+            if (plan.IsLudicScene)
             {
-                // TODO(v3): abrir la escena lúdica (plan.LudicScene.Code) y cerrarla con
-                // PATCH /therapy/{id}/status/COMPLETED. Hoy la escena está desactivada en BD.
-                PerformanceLog.LogWarning(
-                    $"[Map] Plan {plan.TherapyPlanId} es {plan.PlanType} sin template; aún no se puede jugar."
-                );
+                // Escena lúdica (ludic_mission_dust): la escena pide los disparos y
+                // guarda el resultado en /ludic-scene/plan/{id} (eso completa el plan).
+                LevelPayload.Params = new ActivityRequestParams
+                {
+                    PlanId = plan.TherapyPlanId,
+                    ChildId = plan.ChildId,
+                    ConductedById = _conductedById,
+                };
+
+                LevelPayload.Language = (LanguageID)plan.LanguageId;
+                LevelPayload.IsFinalLevel =
+                    LevelDataStore.Instance.GetLastPlan().TherapyPlanId == plan.TherapyPlanId;
+                LevelPayload.TaskCompleted = plan.Status == TherapyStatus.Completed;
+
+                SceneManager.LoadScene("LudicScene");
+                return;
+            }
+
+            if (template == null)
+            {
+                PerformanceLog.LogWarning($"[Map] Plan {plan.TherapyPlanId} sin template; no se puede jugar.");
                 return;
             }
 

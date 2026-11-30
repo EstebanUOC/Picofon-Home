@@ -29,6 +29,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Activities/CrossRiverScene_J.unity
     guid: 740830e1f3e2af5ffa64941c760f3184
+  - enabled: 1
+    path: Assets/Scenes/Activities/LudicScene.unity
+    guid: 753b9a9bbdabad33ba735ff2e1c572dd
   m_configObjects:
     com.unity.adaptiveperformance.google.android.provider_settings: {fileID: 11400000, guid: e4f95a928ccc37dffad61c0d6731ac25, type: 2}
     com.unity.adaptiveperformance.loader_settings: {fileID: 11400000, guid: f632704fbfabde9eeb88a6fbb3c1a138, type: 2}
