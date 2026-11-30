@@ -140,9 +140,17 @@ namespace Picofon.Core.MapPath
                     config = _configurations[0];
                 }
 
-                if (template.IsSps)
+                // Una escena lúdica no tiene template: antes esto lanzaba una excepción
+                // y el mapa no se dibujaba.
+                if (template != null && template.IsSps)
                 {
                     config = _configurations[4];
+                }
+
+                // Escena lúdica: icono propio (MapManager abre LudicScene directamente).
+                if (plan.IsLudicScene && _configurations.Length > 2)
+                {
+                    config = _configurations[2];
                 }
 
                 LevelType type = (i & 1) == 0 ? LevelType.Syllable : LevelType.Phoneme;

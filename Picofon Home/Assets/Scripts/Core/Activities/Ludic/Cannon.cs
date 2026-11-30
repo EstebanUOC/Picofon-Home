@@ -33,6 +33,9 @@ namespace Picofon.Activities
 
         private Action _onCompleteCharge;
 
+        // Tras cada impacto (la nube ya recibió el golpe).
+        public event Action OnImpact;
+
         public void Start()
         {
             _bullet.SetActive(false);
@@ -41,7 +44,9 @@ namespace Picofon.Activities
             {
                 _bullet.SetActive(false);
 
-                if (_cloudManager.CloudTouched(_cloud))
+                bool cloudStillThere = _cloudManager.CloudTouched(_cloud);
+
+                if (cloudStillThere)
                 {
                     Tween.ShakeScale(
                         _cloud,
@@ -52,6 +57,8 @@ namespace Picofon.Activities
                         easeBetweenShakes: Ease.OutQuad
                     );
                 }
+
+                OnImpact?.Invoke();
             };
 
             _onBarrelRotationComplete = () =>
