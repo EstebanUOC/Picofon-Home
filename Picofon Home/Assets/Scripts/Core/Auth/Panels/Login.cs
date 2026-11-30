@@ -11,6 +11,17 @@ namespace Picofon.Core.Auth.Panels
     using Firebase.Auth;
     using Google;
     using UnityEngine;
+#if UNITY_IOS
+    using System.Security.Cryptography;
+    using System.Text;
+    using AppleAuth;
+    using AppleAuth.Enums;
+    using AppleAuth.Interfaces;
+    using AppleAuth.Native;
+    using TMPro;
+    using UnityEngine.Localization.Settings;
+    using UnityEngine.UI;
+#endif
 
     public class Login : MonoBehaviour
     {
@@ -38,6 +49,10 @@ namespace Picofon.Core.Auth.Panels
 
         private RectTransform _panel;
 
+#if UNITY_IOS
+        private IAppleAuthManager _appleAuthManager;
+#endif
+
         public void Start()
         {
             _panel = GetComponent<RectTransform>();
@@ -55,8 +70,9 @@ namespace Picofon.Core.Auth.Panels
             }
 
 #if UNITY_IOS
-            // v1 de iOS: solo correo y contrasena (sin Google, evita exigir Sign in with Apple).
-            _loginButton.gameObject.SetActive(false);
+            // iOS: el botón de Google se reutiliza como "Continuar con Apple"
+            // (Sign in with Apple). Correo y contraseña siguen igual.
+            SetUpAppleButton();
             return;
 #else
             if (Application.isEditor)
@@ -68,6 +84,144 @@ namespace Picofon.Core.Auth.Panels
 
             _loginButton.OnClick += AuthenticateWithGoogle;
         }
+
+#if UNITY_IOS
+        public void Update()
+        {
+            // El plugin de Apple procesa sus callbacks en el hilo principal.
+            _appleAuthManager?.Update();
+        }
+
+        private void SetUpAppleButton()
+        {
+            if (!AppleAuthManager.IsCurrentPlatformSupported)
+            {
+                _loginButton.gameObject.SetActive(false);
+                return;
+            }
+
+            _appleAuthManager = new AppleAuthManager(new PayloadDeserializer());
+
+            bool catalan = LocalizationSettings.SelectedLocale != null
+                && LocalizationSettings.SelectedLocale.Identifier.Code.StartsWith("ca");
+
+            foreach (TMP_Text text in _loginButton.GetComponentsInChildren<TMP_Text>(true))
+            {
+                text.SetText(catalan ? "Continua amb Apple" : "Continuar con Apple");
+            }
+
+            // Icono: logo oficial de Apple en Resources/Images/Auth/Icons/apple.
+            // Si no está, se oculta el de Google y queda solo el texto.
+            Sprite appleLogo = Resources.Load<Sprite>("Images/Auth/Icons/apple");
+
+            foreach (Image image in _loginButton.GetComponentsInChildren<Image>(true))
+            {
+                if (image.sprite == null || !image.sprite.name.ToLowerInvariant().Contains("google"))
+                {
+                    continue;
+                }
+
+                if (appleLogo != null)
+                {
+                    image.sprite = appleLogo;
+                }
+                else
+                {
+                    image.gameObject.SetActive(false);
+                }
+            }
+
+            _loginButton.OnClick += AuthenticateWithApple;
+        }
+
+        private void AuthenticateWithApple()
+        {
+            AuthenticateWithAppleAsync().Forget();
+        }
+
+        private async UniTaskVoid AuthenticateWithAppleAsync()
+        {
+            // Firebase exige un nonce: a Apple se le pasa su SHA-256 y a Firebase el original.
+            string rawNonce = GenerateNonce();
+
+            var completion = new UniTaskCompletionSource<ICredential>();
+
+            _appleAuthManager.LoginWithAppleId(
+                new AppleAuthLoginArgs(
+                    LoginOptions.IncludeEmail | LoginOptions.IncludeFullName,
+                    Sha256(rawNonce)
+                ),
+                credential => completion.TrySetResult(credential),
+                error => completion.TrySetException(new Exception(error?.ToString()))
+            );
+
+            ICredential appleCredential;
+
+            try
+            {
+                appleCredential = await completion.Task;
+            }
+            catch (Exception e)
+            {
+                // Cancelar en la hoja de Apple también llega aquí.
+                PerformanceLog.LogError("<DEBUG> Apple sign-in failed, Error: " + e.Message);
+                _loginButton.EndLoading();
+                return;
+            }
+
+            if (appleCredential is not IAppleIDCredential appleIdCredential
+                || appleIdCredential.IdentityToken == null)
+            {
+                PerformanceLog.LogError("<DEBUG> Apple sign-in returned no identity token");
+                _loginButton.EndLoading();
+                return;
+            }
+
+            string identityToken = Encoding.UTF8.GetString(appleIdCredential.IdentityToken);
+
+            Credential credential = OAuthProvider.GetCredential(
+                "apple.com",
+                identityToken,
+                rawNonce,
+                null
+            );
+
+            await SignInWithFirebaseCredentialAsync(credential);
+        }
+
+        private static string GenerateNonce(int length = 32)
+        {
+            const string charset = "0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._";
+
+            byte[] bytes = new byte[length];
+            using (RandomNumberGenerator rng = RandomNumberGenerator.Create())
+            {
+                rng.GetBytes(bytes);
+            }
+
+            var builder = new StringBuilder(length);
+            foreach (byte b in bytes)
+            {
+                builder.Append(charset[b % charset.Length]);
+            }
+
+            return builder.ToString();
+        }
+
+        private static string Sha256(string input)
+        {
+            using SHA256 sha = SHA256.Create();
+            byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(input));
+
+            var builder = new StringBuilder(hash.Length * 2);
+            foreach (byte b in hash)
+            {
+                builder.Append(b.ToString("x2"));
+            }
+
+            return builder.ToString();
+        }
+#endif
 
         private void OnLoginSuccess(UserModel user)
         {
@@ -91,7 +245,6 @@ namespace Picofon.Core.Auth.Panels
 
         private async UniTaskVoid AuthenticateWithGoogleAsync()
         {
-            FirebaseAuth firebaseInstance = FirebaseAuth.DefaultInstance;
             GoogleSignIn googleInstance = GoogleSignIn.DefaultInstance;
 
             googleInstance.SignOut();
@@ -111,6 +264,17 @@ namespace Picofon.Core.Auth.Panels
             string googleIdToken = googleUser.IdToken;
             Credential credential = GoogleAuthProvider.GetCredential(googleIdToken, null);
 
+            await SignInWithFirebaseCredentialAsync(credential);
+        }
+
+        /// <summary>
+        /// Común a Google y Apple: entra en Firebase con la credencial del
+        /// proveedor y hace login en el backend con el ID token de Firebase.
+        /// </summary>
+        private async UniTask SignInWithFirebaseCredentialAsync(Credential credential)
+        {
+            FirebaseAuth firebaseInstance = FirebaseAuth.DefaultInstance;
+
             FirebaseUser firebaseUser;
 
             try
@@ -124,6 +288,7 @@ namespace Picofon.Core.Auth.Panels
                 PerformanceLog.LogError(
                     "<DEBUG> Firebase authentication failed, Error: " + e.Message
                 );
+                _loginButton.EndLoading();
                 return;
             }
 
@@ -138,6 +303,7 @@ namespace Picofon.Core.Auth.Panels
                 PerformanceLog.LogError(
                     "<DEBUG> Failed to retrieve Firebase ID token, Error: " + e.Message
                 );
+                _loginButton.EndLoading();
                 return;
             }
 
