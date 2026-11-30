@@ -4,7 +4,7 @@
 # Las contraseñas del keystore se leen de ~/.picofon/android-signing.env
 # (fuera del repo, permisos 600), con dos líneas:
 #   KEYSTORE_PASS=...
-#   KEYALIAS_PASS=...
+#   KEYALIAS_PASS=...   (opcional; si falta se usa KEYSTORE_PASS)
 # Este script no las imprime.
 #
 # Uso: tools/android/build_android.sh

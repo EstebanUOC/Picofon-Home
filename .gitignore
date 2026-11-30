@@ -96,3 +96,7 @@ ExportedObj/
 
 # Volcados de crash de Mono (Unity Editor)
 mono_crash.*.json
+
+# Keystore de release de Android (no subir al repositorio)
+*.keystore
+*.jks

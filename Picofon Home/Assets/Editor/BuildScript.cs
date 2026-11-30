@@ -47,6 +47,12 @@ public class BuildScript
         string keystorePass = Environment.GetEnvironmentVariable("KEYSTORE_PASS");
         string keyaliasPass = Environment.GetEnvironmentVariable("KEYALIAS_PASS");
 
+        // Si no hay contraseña propia del alias, se usa la del keystore (lo habitual).
+        if (string.IsNullOrEmpty(keyaliasPass))
+        {
+            keyaliasPass = keystorePass;
+        }
+
         if (string.IsNullOrEmpty(keystorePass) || string.IsNullOrEmpty(keyaliasPass))
         {
             Debug.LogError("BuildAndroidRelease: faltan KEYSTORE_PASS o KEYALIAS_PASS.");
@@ -62,6 +68,8 @@ public class BuildScript
         PlayerSettings.Android.keystorePass = keystorePass;
         PlayerSettings.Android.keyaliasPass = keyaliasPass;
         EditorUserBuildSettings.buildAppBundle = true;
+
+        AndroidGradleTemplateFix.Apply();
 
         AddressableAssetSettings.BuildPlayerContent();
 
