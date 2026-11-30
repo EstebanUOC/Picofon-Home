@@ -27,6 +27,13 @@ set -a
 source "$SECRETS"
 set +a
 
+# Un keystore PKCS12 (el de Picofon) no admite contraseña de clave distinta:
+# la del alias es la del keystore. Solo un JKS (cabecera FEEDFEED) usa KEYALIAS_PASS.
+KEYSTORE_FILE="$PROJECT/Release/Keystore/picofon-release.keystore"
+if [[ "$(head -c 4 "$KEYSTORE_FILE" | xxd -p)" != "feedfeed" ]]; then
+  unset KEYALIAS_PASS
+fi
+
 "$UNITY" -batchmode -quit -nographics -projectPath "$PROJECT" -buildTarget Android \
   -executeMethod BuildScript.BuildAndroidRelease -logFile "$LOG"
 
