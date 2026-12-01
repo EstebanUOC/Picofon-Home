@@ -195,11 +195,17 @@ namespace Picofon.Core.Auth.Panels
 
             string identityToken = Encoding.UTF8.GetString(appleIdCredential.IdentityToken);
 
+            // Firebase necesita también el authorization code (como "access token");
+            // sin él responde "Invalid OAuth response from apple.com".
+            string authorizationCode = appleIdCredential.AuthorizationCode != null
+                ? Encoding.UTF8.GetString(appleIdCredential.AuthorizationCode)
+                : null;
+
             Credential credential = OAuthProvider.GetCredential(
                 "apple.com",
                 identityToken,
                 rawNonce,
-                null
+                authorizationCode
             );
 
             await SignInWithFirebaseCredentialAsync(credential);
