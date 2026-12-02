@@ -84,8 +84,8 @@ namespace Picofon.Activities.CrossRiver
 
         private void BackToMap()
         {
+            AudioManager.Instance.Silence();
             SceneManager.LoadScene("MapPathScene");
-            AudioManager.Instance.StopVoice();
         }
     }
 }

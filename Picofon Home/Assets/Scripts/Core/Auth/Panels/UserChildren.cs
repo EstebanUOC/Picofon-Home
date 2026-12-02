@@ -164,6 +164,10 @@ namespace Picofon.Core.Auth.Panels
 
             _userRole = _authManager.CurrentUser.Role;
 
+            // Volver a la lista de centros es solo para terapeutas. En una familia
+            // quedaba un cuadro opaco que en iPad tapaba el botón de salir.
+            _backButton.gameObject.SetActive(_userRole == UserRole.Therapist);
+
             _centerContent.SetActive(false);
             _childContent.SetActive(false);
 

@@ -8,6 +8,7 @@ namespace Picofon.Activities.Basket
     using UnityEngine;
     using UnityEngine.AddressableAssets;
     using UnityEngine.ResourceManagement.AsyncOperations;
+    using UnityEngine.ResourceManagement.ResourceLocations;
 
     public enum AudioID
     {
@@ -139,20 +140,24 @@ namespace Picofon.Activities.Basket
 
             for (int i = 0; i < audioPaths.Length; i++)
             {
-                string path = TextUtils.RemoveAccentsAndPrepend(
-                    input: audioPaths[i],
-                    prefix: prefix
-                );
+                IResourceLocation location = await FindWordAudio(audioPaths[i], prefix);
+
+                if (location == null)
+                {
+                    PerformanceLog.LogError($"No audio found for word: {prefix}{audioPaths[i]}");
+                    continue;
+                }
 
                 AsyncOperationHandle<AudioClip> handle = Addressables.LoadAssetAsync<AudioClip>(
-                    path
+                    location
                 );
+
                 await handle.Task.AsUniTask();
 
                 if (handle.Status != AsyncOperationStatus.Succeeded)
                 {
                     Addressables.Release(handle);
-                    PerformanceLog.LogError($"Failed to load audio at path: {path}");
+                    PerformanceLog.LogError($"Failed to load audio at path: {location.PrimaryKey}");
                     continue;
                 }
 
@@ -242,13 +247,16 @@ namespace Picofon.Activities.Basket
 
             for (int i = 0; i < audioPaths.Length; i++)
             {
-                string path = TextUtils.RemoveAccentsAndPrepend(
-                    input: audioPaths[i],
-                    prefix: prefix
-                );
+                IResourceLocation location = await FindWordAudio(audioPaths[i], prefix);
+
+                if (location == null)
+                {
+                    PerformanceLog.LogError($"No audio found for word: {prefix}{audioPaths[i]}");
+                    continue;
+                }
 
                 AsyncOperationHandle<AudioClip> handle = Addressables.LoadAssetAsync<AudioClip>(
-                    path
+                    location
                 );
 
                 await handle.Task.AsUniTask();
@@ -256,7 +264,7 @@ namespace Picofon.Activities.Basket
                 if (handle.Status != AsyncOperationStatus.Succeeded)
                 {
                     Addressables.Release(handle);
-                    PerformanceLog.LogError($"Failed to load audio at path: {path}");
+                    PerformanceLog.LogError($"Failed to load audio at path: {location.PrimaryKey}");
                     continue;
                 }
 
@@ -268,6 +276,34 @@ namespace Picofon.Activities.Basket
 
                 _audioHandles[i] = handle;
             }
+        }
+
+        /// <summary>
+        /// Busca la grabación de una palabra. Los audios no siguen un único
+        /// criterio de nombre: unos van sin acentos (CA-cafe), otros con ellos
+        /// (SP-camión, CA-forçut) y algunos tienen dos tomas (CA-xai1, CA-xai2).
+        /// </summary>
+        private static async UniTask<IResourceLocation> FindWordAudio(string word, string prefix)
+        {
+            foreach (string key in TextUtils.GetAudioKeys(word, prefix))
+            {
+                AsyncOperationHandle<IList<IResourceLocation>> handle =
+                    Addressables.LoadResourceLocationsAsync(key, typeof(AudioClip));
+
+                await handle.Task.AsUniTask();
+
+                IResourceLocation location =
+                    handle.Status == AsyncOperationStatus.Succeeded && handle.Result.Count > 0
+                        ? handle.Result[0]
+                        : null;
+
+                Addressables.Release(handle);
+
+                if (location != null)
+                    return location;
+            }
+
+            return null;
         }
 
         public void UnloadAudios()
@@ -303,12 +339,12 @@ namespace Picofon.Activities.Basket
 
             for (int i = 0; i < _audioHandles.Length; i++)
             {
-                _audioHandles[i].Result.UnloadAudioData();
+                // Una palabra sin audio deja su handle vacío.
+                if (!_audioHandles[i].IsValid())
+                    continue;
 
-                if (_audioHandles[i].IsValid())
-                {
-                    Addressables.Release(_audioHandles[i]);
-                }
+                _audioHandles[i].Result.UnloadAudioData();
+                Addressables.Release(_audioHandles[i]);
             }
         }
 
@@ -320,6 +356,8 @@ namespace Picofon.Activities.Basket
 
                 if (!handle.IsValid())
                 {
+                    // Sin esto sonaría el audio de la ronda anterior.
+                    clips[i] = null;
                     continue;
                 }
 

@@ -1,9 +1,63 @@
 namespace Picofon.Utils
 {
     using System;
+    using System.Collections.Generic;
+    using System.Text;
 
     public static class TextUtils
     {
+        /// <summary>
+        /// Nombres con los que puede estar guardado el audio de una palabra, por
+        /// orden de preferencia.
+        /// </summary>
+        public static IEnumerable<string> GetAudioKeys(string word, string prefix)
+        {
+            string original = word.Normalize(NormalizationForm.FormC);
+            string lower = original.ToLowerInvariant();
+
+            // café -> cafe, forçut -> forcut
+            string plain = RemoveAccentsAndPrepend(original, prefix);
+            yield return plain;
+
+            // camión, niño, forçut
+            yield return prefix + original;
+
+            // glaçó -> glaço
+            string cedilla = prefix + RemoveAccentsKeepingCedilla(original);
+            yield return cedilla;
+
+            // Japó -> japo
+            if (lower != original)
+            {
+                yield return RemoveAccentsAndPrepend(lower, prefix);
+                yield return prefix + lower;
+            }
+
+            // Palabras con dos tomas: se usa la primera, como en xocolata.
+            for (int take = 1; take <= 2; take++)
+            {
+                yield return plain + take;
+
+                if (cedilla != plain)
+                    yield return cedilla + take;
+            }
+        }
+
+        private static string RemoveAccentsKeepingCedilla(string input)
+        {
+            return string.Create(
+                input.Length,
+                input,
+                (span, src) =>
+                {
+                    for (int i = 0; i < src.Length; i++)
+                    {
+                        span[i] = src[i] is 'ç' or 'Ç' ? src[i] : RemoveAccent(src[i]);
+                    }
+                }
+            );
+        }
+
         public static string RemoveAccentsAndPrepend(string input, string prefix)
         {
             int totalLength = prefix.Length + input.Length;

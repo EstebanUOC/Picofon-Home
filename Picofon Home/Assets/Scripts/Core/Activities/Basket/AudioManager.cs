@@ -19,6 +19,10 @@ namespace Picofon.Activities.Basket
 
         private AudioLoader _audioLoader;
 
+        // Al salir de una actividad quedan audios pendientes (instrucción,
+        // feedback) que no deben sonar durante la transición ni en el mapa.
+        private bool _silenced;
+
         public void Awake()
         {
             if (Instance != null && Instance != this)
@@ -35,9 +39,24 @@ namespace Picofon.Activities.Basket
 
         public async UniTask LoadAudios(string[] audioPaths, ActivityLabels labels)
         {
+            _silenced = false;
+
             _audioLoader ??= new AudioLoader();
 
             await _audioLoader.LoadAudios(audioPaths, labels);
+        }
+
+        /// <summary>
+        /// Corta todo el audio y no deja sonar nada más hasta que otra actividad
+        /// cargue los suyos. Se llama al salir al mapa.
+        /// </summary>
+        public void Silence()
+        {
+            _silenced = true;
+
+            _voiceSource.Stop();
+            _uiSource.Stop();
+            _sfxSource.Stop();
         }
 
         public void UnloadAudios()
@@ -85,6 +104,10 @@ namespace Picofon.Activities.Basket
         public void PlayVoice(AudioClip clip, float volume = 1f)
         {
             _voiceSource.Stop();
+
+            if (_silenced || clip == null)
+                return;
+
             _voiceSource.PlayOneShot(clip, volume);
         }
 
@@ -110,11 +133,17 @@ namespace Picofon.Activities.Basket
 
         public void PlayUI(AudioClip clip, float volume = 1f)
         {
+            if (_silenced || clip == null)
+                return;
+
             _uiSource.PlayOneShot(clip, volume);
         }
 
         public void PlaySFX(AudioClip clip, float volume = 1f)
         {
+            if (_silenced || clip == null)
+                return;
+
             _sfxSource.PlayOneShot(clip, volume);
         }
     }

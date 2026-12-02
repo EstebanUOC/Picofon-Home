@@ -699,6 +699,7 @@ namespace Picofon.Activities.Segmentation
             switch (menuEvent)
             {
                 case GameMenuEvent.Exit:
+                    AudioManager.Instance.Silence();
                     LoadScene("MapPathScene").Forget();
                     break;
 

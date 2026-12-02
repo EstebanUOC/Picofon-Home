@@ -42,9 +42,6 @@ namespace Picofon.Core.Auth
         [SerializeField]
         private RectTransform[] _panels;
 
-        [SerializeField]
-        private UIResponsiveTransform[] _responsiveTransforms;
-
         [Space]
         [SerializeField]
         private LoadingPanel _loadingPanel;
@@ -62,15 +59,11 @@ namespace Picofon.Core.Auth
 
         public void Awake()
         {
-            if (SceneOrientationHelper.IsTablet())
-            {
-                foreach (UIResponsiveTransform responsiveRect in _responsiveTransforms)
-                {
-                    responsiveRect.Target.localScale = responsiveRect.Scale;
-                }
-            }
-
             SceneOrientationHelper.LockToPortrait();
+
+            CanvasScaler scaler = _fadeOverlay.canvas.rootCanvas.GetComponent<CanvasScaler>();
+            RectTransform background = (RectTransform)scaler.transform.Find("Background");
+            scaler.gameObject.AddComponent<AuthCanvasFit>().Init(scaler, background, _panels);
 
             foreach (RectTransform panel in _panels)
             {

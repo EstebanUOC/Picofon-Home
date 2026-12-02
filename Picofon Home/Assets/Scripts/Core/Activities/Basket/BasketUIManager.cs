@@ -121,8 +121,8 @@ namespace Picofon.Activities.Basket
 
         private void BackToMap()
         {
+            AudioManager.Instance.Silence();
             SceneManager.LoadScene("MapPathScene");
-            AudioManager.Instance.StopVoice();
         }
     }
 
