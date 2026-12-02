@@ -91,6 +91,16 @@ namespace Picofon.Activities.Basket
         private float _defaultCounterX;
         private float _defaultProgressBarValue;
 
+        // En Awake, para que ActivityCameraFit parta ya de esta cámara.
+        public void Awake()
+        {
+            if (SceneOrientationHelper.IsTablet())
+            {
+                _camera.orthographicSize = 5.9f;
+                _camera.transform.position = new Vector3(0f, 0.6f, -10f);
+            }
+        }
+
         public void Start()
         {
             _answerManager.OnHoopSelected += HandleHoopSelected;
@@ -111,12 +121,6 @@ namespace Picofon.Activities.Basket
                 PerformanceLog.LogWarning("Using default parameters for testing in Unity Editor.");
             }
 # endif
-
-            if (SceneOrientationHelper.IsTablet())
-            {
-                _camera.orthographicSize = 5.9f;
-                _camera.transform.position = new Vector3(0f, 0.6f, -10f);
-            }
 
             _feedbackController.Init(skill);
 

@@ -80,6 +80,18 @@ namespace Picofon.Core.Auth
             _ageInput.text = DateTime.Parse(data.BirthDate).ToString("dd/MM/yyyy");
         }
 
+        /// <summary>Recupera lo ya escrito al volver desde la pantalla siguiente.</summary>
+        public void Restore(CreateChildDTO data)
+        {
+            _nameInput.text = data.FirstName;
+            _lastNameInput.text = data.LastName;
+            _ageInput.text = DateTime
+                .ParseExact(data.BirthDate, "yyyy-MM-dd", CultureInfo.InvariantCulture)
+                .ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+
+            _submit.Interactable = true;
+        }
+
         public void OnEnable()
         {
             if (RegisterChild.IsUpdate)
@@ -93,6 +105,9 @@ namespace Picofon.Core.Auth
             _nameInput.text = string.Empty;
             _lastNameInput.text = string.Empty;
             _ageInput.text = string.Empty;
+
+            // Con el formulario vacío no se puede continuar.
+            _submit.Interactable = false;
         }
 
         public bool CanSubmit()

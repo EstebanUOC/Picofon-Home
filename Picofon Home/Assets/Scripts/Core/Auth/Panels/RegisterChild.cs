@@ -94,6 +94,11 @@ namespace Picofon.Core.Auth.Panels
         private byte[] _centerIndexes;
         private byte[] _gradeIndexes;
 
+        // Cancelar / Atrás. Se crea en código, debajo de la tarjeta, para no
+        // tocar la escena.
+        private Button _backButton;
+        private TMP_Text _backLabel;
+
         public void Start()
         {
             _panel = GetComponent<RectTransform>();
@@ -118,6 +123,9 @@ namespace Picofon.Core.Auth.Panels
             _academicInfoGroup.gameObject.SetActive(true);
             _personalInfoGroup.gameObject.SetActive(false);
             _communicationInfoGroup.gameObject.SetActive(false);
+
+            CreateBackButton();
+            UpdateBackButton();
 
             if (IsUpdate)
             {
@@ -150,6 +158,89 @@ namespace Picofon.Core.Auth.Panels
 
             _academicInfoGroup.gameObject.SetActive(false);
             _personalInfoGroup.gameObject.SetActive(true);
+        }
+
+        private void CreateBackButton()
+        {
+            if (_backButton != null)
+                return;
+
+            Image card = _contentTransform.GetComponent<Image>();
+
+            GameObject buttonObject = new("Back Button", typeof(RectTransform), typeof(Image));
+            RectTransform rect = (RectTransform)buttonObject.transform;
+
+            // Anclado al borde inferior de la tarjeta: la sigue cuando cambia de alto.
+            rect.SetParent(_contentTransform, false);
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.anchoredPosition = new Vector2(0f, -40f);
+            rect.sizeDelta = new Vector2(460f, 120f);
+
+            Image image = buttonObject.GetComponent<Image>();
+            image.sprite = card.sprite;
+            image.type = card.type;
+            image.pixelsPerUnitMultiplier = card.pixelsPerUnitMultiplier;
+
+            _backLabel = Instantiate(_titleText, rect);
+            _backLabel.name = "Label";
+            _backLabel.alignment = TextAlignmentOptions.Center;
+            _backLabel.fontSize = 42f;
+            _backLabel.raycastTarget = false;
+
+            RectTransform labelRect = _backLabel.rectTransform;
+            labelRect.anchorMin = Vector2.zero;
+            labelRect.anchorMax = Vector2.one;
+            labelRect.offsetMin = labelRect.offsetMax = Vector2.zero;
+
+            _backButton = buttonObject.AddComponent<Button>();
+            _backButton.targetGraphic = image;
+            _backButton.onClick.AddListener(HandleBack);
+        }
+
+        private void UpdateBackButton()
+        {
+            _backButton.interactable = true;
+
+            // En la primera pantalla no hay nada detrás: se cancela el registro.
+            bool isFirst = IsUpdate
+                ? _academicInfoGroup.gameObject.activeSelf
+                : !_communicationInfoGroup.gameObject.activeSelf;
+
+            _backLabel.text = isFirst
+                ? UiLanguage.Text("Cancelar", "Cancel·la")
+                : UiLanguage.Text("Atrás", "Enrere");
+        }
+
+        private void HandleBack()
+        {
+            if (_communicationInfoGroup.gameObject.activeSelf)
+            {
+                _communicationInfoGroup.gameObject.SetActive(false);
+                ShowGroup(_personalInfoGroup);
+                _personalContent.Restore(_childData);
+                return;
+            }
+
+            if (IsUpdate && _personalInfoGroup.gameObject.activeSelf)
+            {
+                _personalInfoGroup.gameObject.SetActive(false);
+                ShowGroup(_academicInfoGroup);
+                _personalContent.SetUpdateData(_authManager.CurrentChild);
+                return;
+            }
+
+            _backButton.interactable = false;
+            _uiManager.ShowPanel(PanelEnum.Children);
+        }
+
+        private void ShowGroup(RectTransform group)
+        {
+            Tween.UISizeDelta(_contentTransform, endValue: group.sizeDelta, duration: 0.2f);
+
+            group.gameObject.SetActive(true);
+
+            UpdateBackButton();
         }
 
         private async UniTaskVoid LoadCountries()
@@ -279,14 +370,8 @@ namespace Picofon.Core.Auth.Panels
                 _childData.CenterId = _centerIndexes[_centerDropdown.value];
             }
 
-            Tween.UISizeDelta(
-                _contentTransform,
-                endValue: _personalInfoGroup.sizeDelta,
-                duration: 0.2f
-            );
-
             _academicInfoGroup.gameObject.SetActive(false);
-            _personalInfoGroup.gameObject.SetActive(true);
+            ShowGroup(_personalInfoGroup);
         }
 
         private void HandlePersonalInfoSubmit()
@@ -295,14 +380,8 @@ namespace Picofon.Core.Auth.Panels
 
             _personalContent.SetData(_childData);
 
-            Tween.UISizeDelta(
-                _contentTransform,
-                endValue: _communicationInfoGroup.sizeDelta,
-                duration: 0.2f
-            );
-
             _personalInfoGroup.gameObject.SetActive(false);
-            _communicationInfoGroup.gameObject.SetActive(true);
+            ShowGroup(_communicationInfoGroup);
         }
 
         private async UniTaskVoid HandleSubmitAsync()
@@ -348,6 +427,7 @@ namespace Picofon.Core.Auth.Panels
             };
 
             _communicationContent.EndLoading();
+            _backButton.interactable = !result.Success;
 
             await _uiManager.ShowModal(modalData);
 
@@ -360,6 +440,9 @@ namespace Picofon.Core.Auth.Panels
         private void HandleSubmit()
         {
             _communicationContent.SetData(_childData);
+
+            // Mientras se guarda no se puede volver atrás.
+            _backButton.interactable = false;
 
             HandleSubmitAsync().Forget();
         }
