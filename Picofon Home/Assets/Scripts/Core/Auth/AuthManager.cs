@@ -18,6 +18,7 @@ namespace Picofon.Core.Auth
     using System.Text;
     using AppleAuth;
     using AppleAuth.Enums;
+    using AppleAuth.Extensions;
     using AppleAuth.Interfaces;
     using AppleAuth.Native;
 #endif
@@ -153,7 +154,8 @@ namespace Picofon.Core.Auth
 
         /// <summary>
         /// Si el usuario entró con Apple, pide de nuevo Sign in with Apple y
-        /// devuelve el authorization code. En otro caso (o si cancela), null.
+        /// devuelve el authorization code. En otro caso (o si Apple falla), null.
+        /// Si el usuario cancela, lanza OperationCanceledException.
         /// </summary>
         private async UniTask<string> GetAppleAuthorizationCodeIfNeeded()
         {
@@ -188,7 +190,17 @@ namespace Picofon.Core.Auth
             _appleAuthManager.LoginWithAppleId(
                 new AppleAuthLoginArgs(LoginOptions.None),
                 credential => completion.TrySetResult(credential),
-                error => completion.TrySetException(new System.Exception(error?.ToString()))
+                error =>
+                {
+                    // Cancelar en la hoja de Apple detiene el borrado de la cuenta.
+                    if (error.GetAuthorizationErrorCode() == AuthorizationErrorCode.Canceled)
+                    {
+                        completion.TrySetCanceled();
+                        return;
+                    }
+
+                    completion.TrySetException(new System.Exception(error?.ToString()));
+                }
             );
 
             try
@@ -200,9 +212,13 @@ namespace Picofon.Core.Auth
                     return Encoding.UTF8.GetString(appleId.AuthorizationCode);
                 }
             }
+            catch (System.OperationCanceledException)
+            {
+                throw;
+            }
             catch (System.Exception e)
             {
-                // Si el usuario cancela, la cuenta se borra igual (sin revocar en Apple).
+                // Un fallo de Apple (no una cancelación) no impide borrar la cuenta.
                 PerformanceLog.LogError($"[DeleteAccount] Apple re-auth failed: {e.Message}");
             }
 

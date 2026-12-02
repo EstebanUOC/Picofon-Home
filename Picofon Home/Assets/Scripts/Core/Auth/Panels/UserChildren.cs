@@ -609,9 +609,15 @@ namespace Picofon.Core.Auth.Panels
             _uiManager.ShowLoading(LoadingEnum.Normal);
 
             bool deleted = false;
+            bool cancelled = false;
             try
             {
                 deleted = await _authManager.DeleteAccount();
+            }
+            catch (OperationCanceledException)
+            {
+                // El usuario canceló la hoja de Apple: no se ha borrado nada.
+                cancelled = true;
             }
             catch (Exception e)
             {
@@ -624,6 +630,24 @@ namespace Picofon.Core.Auth.Panels
                 _deleteAccountButton.Interactable = true;
                 _logoutButton.Interactable = true;
                 ResetDeleteAccountButton();
+            }
+
+            if (cancelled)
+            {
+                Debug.Log($"{DeleteLog} Cancelado en la hoja de Apple");
+
+                _ = _uiManager.ShowModal(
+                    new ModalData
+                    {
+                        Title = DeleteText("Cuenta no eliminada", "Compte no eliminat"),
+                        Message = DeleteText(
+                            "Has cancelado la confirmación con Apple. Tu cuenta y tus datos siguen igual.",
+                            "Has cancel·lat la confirmació amb Apple. El teu compte i les teves dades continuen igual."
+                        ),
+                        Panel = _panel,
+                    }
+                );
+                return;
             }
 
             Debug.Log($"{DeleteLog} Resultado: {(deleted ? "cuenta eliminada" : "error")}");
