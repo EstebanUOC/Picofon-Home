@@ -65,11 +65,14 @@ namespace Picofon.Core.Auth
             // Se valida mientras se escribe: antes solo al salir del campo, y al
             // tocar un campo se desactivaba Continuar, así que en el móvil (con
             // el teclado abierto) el primer toque en Continuar no hacía nada.
+            CreateHint();
+
             _nameInput.onValueChanged.AddListener(ValidateInputs);
             _lastNameInput.onValueChanged.AddListener(ValidateInputs);
             _ageInput.onValueChanged.AddListener(ValidateInputs);
 
             OnEnable();
+            ValidateInputs(string.Empty);
         }
 
         public void SetUpdateData(ChildDataDTO data)
@@ -89,6 +92,7 @@ namespace Picofon.Core.Auth
                 .ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
 
             _submit.Interactable = true;
+            SetHint(string.Empty);
         }
 
         public void OnEnable()
@@ -96,6 +100,7 @@ namespace Picofon.Core.Auth
             if (RegisterChild.IsUpdate)
             {
                 _submit.Interactable = true;
+                SetHint(string.Empty);
             }
         }
 
@@ -130,13 +135,87 @@ namespace Picofon.Core.Auth
             // Basta un nombre o alias no vacío (antes pedía 3 letras y un niño
             // llamado "Qa" o "Li" no podía continuar). El backend solo exige
             // que no esté vacío.
-            if (_ageInput.text.Length < 10 || string.IsNullOrWhiteSpace(_nameInput.text))
-            {
-                _submit.Interactable = false;
+            bool hasName = !string.IsNullOrWhiteSpace(_nameInput.text);
+            bool hasDate = _ageInput.text.Length >= 10;
+            bool started = _nameInput.text.Length + _lastNameInput.text.Length + _ageInput.text.Length > 0;
+
+            _submit.Interactable = hasName && hasDate;
+
+            // Con Continuar desactivado se dice qué falta, para que no parezca
+            // que la app se ha quedado colgada. Con el formulario vacío se deja
+            // el "* Campo obligatorio" de siempre.
+            string hint = string.Empty;
+
+            if (started && !hasName)
+                hint = Catalan ? "Falta el nom del nen o la nena." : "Falta el nombre del niño o la niña.";
+            else if (started && !hasDate)
+                hint = Catalan ? "Falta la data completa, ex. 01/02/2021" : "Falta la fecha completa, ej. 01/02/2021";
+
+            SetHint(hint);
+        }
+
+        private static bool Catalan => GamePrefs.PreferredLanguage == "CA";
+
+        private TextMeshProUGUI _hint;
+        private GameObject _requiredLabel;
+
+        /// <summary>
+        /// Texto de ayuda creado en código en el sitio de "* Campo obligatorio",
+        /// que se oculta mientras se ve la ayuda.
+        /// </summary>
+        private void CreateHint()
+        {
+            if (_hint != null)
                 return;
+
+            TMP_Text label = null;
+
+            foreach (TMP_Text t in GetComponentsInChildren<TMP_Text>(true))
+            {
+                if (t.text != null && t.text.Contains("obligatori"))
+                {
+                    label = t;
+                    break;
+                }
             }
 
-            _submit.Interactable = true;
+            if (label == null)
+                return;
+
+            _requiredLabel = label.gameObject;
+
+            GameObject go = Instantiate(label.gameObject, label.transform.parent);
+            go.name = "Hint Continuar";
+            go.transform.SetSiblingIndex(label.transform.GetSiblingIndex() + 1);
+
+            // La copia no debe seguir la traducción del original.
+            foreach (MonoBehaviour m in go.GetComponents<MonoBehaviour>())
+            {
+                if (m is TMP_Text)
+                    continue;
+
+                if (Application.isPlaying)
+                    Destroy(m);
+                else
+                    DestroyImmediate(m);
+            }
+
+            _hint = go.GetComponent<TextMeshProUGUI>();
+            _hint.color = new Color32(196, 72, 40, 255);
+            _hint.fontStyle |= FontStyles.Bold;
+            _hint.raycastTarget = false;
+            _hint.text = string.Empty;
+            go.SetActive(false);
+        }
+
+        private void SetHint(string text)
+        {
+            if (_hint == null)
+                return;
+
+            _hint.text = text;
+            _hint.gameObject.SetActive(text.Length > 0);
+            _requiredLabel.SetActive(text.Length == 0);
         }
 
         private void OnSubmit()
