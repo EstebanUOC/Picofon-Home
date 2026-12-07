@@ -485,10 +485,57 @@ namespace Picofon.Core.Auth.Services
                 $"Child registered successfully: {responseView.Data.Id}, Name: {childCreateDTO.FirstName} {childCreateDTO.LastName}"
             );
 
-            // After successfully registering the child, create default therapy plans for the child
+            // Después de crear el niño se crean sus primeros niveles. Si no se
+            // pueden crear (p. ej. edad sin home discovery), el niño se da de
+            // baja para que no quede uno sin niveles: al volver atrás y
+            // repetir el alta se creaba un segundo niño y el primero no
+            // cargaba el mapa.
+            ApiResult plans = await CreateInitialPlans(childId, childCreateDTO.UserId, token);
 
-            url =
-                $"{ApiConfig.BaseUrl}/segment-levels/generate-initial-level-params?child_id={responseView.Data.Id}";
+            if (!plans.Success)
+            {
+                await DeactivateChild(childId);
+
+                return ApiResult.Fail(InitialPlansFailedMessage);
+            }
+
+            return ApiResult.Ok();
+        }
+
+        public static string InitialPlansFailedMessage =>
+            UiLanguage.Text(
+                "No hemos podido preparar los niveles para este niño o niña. Revisa la fecha de nacimiento (debe tener entre 3 y 6 años) e inténtalo de nuevo.",
+                "No hem pogut preparar els nivells per a aquest infant. Revisa la data de naixement (ha de tenir entre 3 i 6 anys) i torna-ho a provar."
+            );
+
+        /// <summary>Baja lógica del niño (DELETE /children/{id}).</summary>
+        private async UniTask DeactivateChild(string childId)
+        {
+            try
+            {
+                await HttpClientUnity.DeleteAsyncBytes(url: ChildrenURL + childId, timeoutSeconds: 5);
+                PerformanceLog.Log($"Child {childId} deactivated: initial plans could not be created");
+            }
+            catch (System.Exception e)
+            {
+                PerformanceLog.LogError($"Error deactivating child {childId}: {e.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Pide al backend los primeros niveles del niño y los crea. También
+        /// sirve para un niño ya creado que se quedó sin ningún nivel.
+        /// </summary>
+        public async UniTask<ApiResult> CreateInitialPlans(
+            string childId,
+            string assignedById,
+            CancellationToken token = default
+        )
+        {
+            byte[] rawResponse;
+
+            string url =
+                $"{ApiConfig.BaseUrl}/segment-levels/generate-initial-level-params?child_id={childId}";
 
             try
             {
@@ -537,13 +584,13 @@ namespace Picofon.Core.Auth.Services
             }
 
             PerformanceLog.Log(
-                $"Initial level parameters generated successfully for child: {responseView.Data.Id}"
+                $"Initial level parameters generated successfully for child: {childId}"
             );
 
             TherapyPlanBulkData data = new()
             {
-                ChildId = responseView.Data.Id,
-                AssignedById = childCreateDTO.UserId,
+                ChildId = childId,
+                AssignedById = assignedById,
                 Levels = planResponseView.Data.Levels,
             };
 
@@ -566,7 +613,7 @@ namespace Picofon.Core.Auth.Services
             }
 
             PerformanceLog.Log(
-                $"Therapy plan created successfully for child: {responseView.Data.Id}"
+                $"Therapy plan created successfully for child: {childId}"
             );
 
             return ApiResult.Ok();

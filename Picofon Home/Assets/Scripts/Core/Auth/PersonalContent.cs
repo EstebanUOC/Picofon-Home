@@ -226,8 +226,10 @@ namespace Picofon.Core.Auth
                     new ModalData
                     {
                         Title = "Error",
-                        Message =
-                            "La fecha de nacimiento ingresada no es válida. El niño debe tener entre 3 y 7 años. Por favor, verifica los datos e intenta nuevamente.",
+                        Message = UiLanguage.Text(
+                            "La fecha de nacimiento no es válida. El niño o niña debe tener entre 3 y 6 años. Revisa la fecha e inténtalo de nuevo.",
+                            "La data de naixement no és vàlida. L'infant ha de tenir entre 3 i 6 anys. Revisa la data i torna-ho a provar."
+                        ),
                         Panel = _panel,
                     }
                 );
@@ -261,7 +263,9 @@ namespace Picofon.Core.Auth
             if (birthDate > today.AddYears(-age))
                 age--;
 
-            return age >= 3 && age <= 7;
+            // Igual que el backend: solo hay home discovery de 3 a 6 años
+            // (36 a 83 meses). Con 7 años el niño se creaba sin niveles.
+            return age >= 3 && age <= 6;
         }
 
         private char ValidateDateChar(string text, int charIndex, char addedChar)

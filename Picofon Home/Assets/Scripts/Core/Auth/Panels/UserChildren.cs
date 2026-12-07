@@ -415,6 +415,39 @@ namespace Picofon.Core.Auth.Panels
 
             await instance.LoadPlans(childId);
 
+            // Un niño que se quedó sin ningún nivel al darlo de alta: se intentan
+            // crear ahora sus primeros niveles en lugar de abrir un mapa vacío.
+            if (instance.HasNoPlans())
+            {
+                ApiResult created = await _authManager.UserService.CreateInitialPlans(
+                    childId,
+                    _authManager.CurrentUser.Id
+                );
+
+                if (created.Success)
+                {
+                    await instance.LoadPlans(childId);
+                }
+
+                if (!created.Success || !instance.HasActivePlans())
+                {
+                    _uiManager.ContinueMapTransition(success: false);
+
+                    await UniTask.WaitForSeconds(2.5f);
+
+                    await _uiManager.ShowModal(
+                        new ModalData
+                        {
+                            Title = UiLanguage.Text("Sin niveles", "Sense nivells"),
+                            Message = UserService.InitialPlansFailedMessage,
+                            Panel = _panel,
+                        }
+                    );
+
+                    return;
+                }
+            }
+
             if (instance.HasActivePlans())
             {
                 _uiManager.ContinueMapTransition(success: true);
