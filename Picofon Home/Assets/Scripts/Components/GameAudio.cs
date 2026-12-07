@@ -27,6 +27,7 @@ namespace Picofon.Components
         private const float ScanInterval = 0.15f;
 
         private static GameAudio _instance;
+        private static int _activityCount;
 
         private readonly Dictionary<string, AudioClip> _clips = new();
 
@@ -89,7 +90,10 @@ namespace Picofon.Components
                 || name.StartsWith("Segmentation")
             )
             {
-                Instance.PlayMusic("activity_music", ActivityVolume);
+                // Dos músicas de juego que se turnan de un nivel al siguiente.
+                string track = _activityCount % 2 == 0 ? "activity_music_A" : "activity_music_B";
+                _activityCount++;
+                Instance.PlayMusic(track, ActivityVolume);
             }
             else if (_instance != null)
             {
