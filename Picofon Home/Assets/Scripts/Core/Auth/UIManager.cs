@@ -2,6 +2,7 @@ using Picofon.Components;
 using Picofon.Core.Auth.Components;
 using Picofon.Core.Auth.Modals;
 using Picofon.Core.Auth.Panels;
+using Picofon.Utils;
 
 namespace Picofon.Core.Auth
 {
@@ -57,6 +58,8 @@ namespace Picofon.Core.Auth
 
         private Action _onAnimationComplete;
 
+        private LanguageChooser _languageChooser;
+
         public void Awake()
         {
             SceneOrientationHelper.LockToPortrait();
@@ -69,6 +72,9 @@ namespace Picofon.Core.Auth
             {
                 panel.gameObject.SetActive(false);
             }
+
+            RectTransform loginPanel = _panels[(int)PanelEnum.Login];
+            _languageChooser = LanguageChooser.Create((RectTransform)loginPanel.parent, loginPanel);
 
             _onAnimationComplete = () =>
             {
@@ -94,6 +100,18 @@ namespace Picofon.Core.Auth
         public void ShowPanel(PanelEnum panel, bool animate = true)
         {
             int index = (int)panel;
+
+            // Punto 26: antes del primer login se elige el idioma.
+            if (panel == PanelEnum.Login && !GamePrefs.HasChosenLanguage)
+            {
+                if (_currentPanel != null)
+                {
+                    _currentPanel.gameObject.SetActive(false);
+                }
+
+                _languageChooser.Show(() => ShowPanel(PanelEnum.Login, animate: false));
+                return;
+            }
 
             if (!animate)
             {

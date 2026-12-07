@@ -335,17 +335,13 @@ namespace Picofon.Core.Auth
             };
 #endif
 
-            string preferredLanguage = GamePrefs.PreferredLanguage;
+            // El idioma guardado manda sobre el que elige Localization al
+            // arrancar. Sin idioma guardado se queda el de arranque (castellano).
+            await LocalizationSettings.InitializationOperation;
 
-            if (preferredLanguage[0] != 'C')
+            if (PlayerPrefs.HasKey(nameof(GamePrefs.PreferredLanguage)))
             {
-                int index = 1;
-
-                await LocalizationSettings.InitializationOperation;
-
-                LocalizationSettings.SelectedLocale = LocalizationSettings.AvailableLocales.Locales[
-                    index
-                ];
+                GamePrefs.ApplyLocale(GamePrefs.PreferredLanguage);
             }
 
             if (Application.isEditor)
