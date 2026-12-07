@@ -232,7 +232,12 @@ namespace Picofon.Core.MapPath
                     return _configurations[2];
                 case Mechanics.Segmentation when template != null && template.IsSps:
                     return _configurations[4];
-                case Mechanics.CrossRiver when activityType == ActivityType.Judge && template != null && !template.IsSps:
+                // Cross River solo tiene judge de ISI, ISM e ISF.
+                case Mechanics.CrossRiver
+                    when activityType == ActivityType.Judge
+                        && template != null
+                        && template.SkillId >= 1
+                        && template.SkillId <= 3:
                     return _configurations[1];
                 case Mechanics.Basket when template != null && !template.IsSps:
                     return _configurations[0];
