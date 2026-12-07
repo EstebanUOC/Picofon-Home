@@ -1,3 +1,5 @@
+using Picofon.Components;
+
 namespace Picofon.Core.MapPath
 {
     using System;
@@ -268,6 +270,9 @@ namespace Picofon.Core.MapPath
             RectTransform targetLevel = _container.GetChild(levelIndex) as RectTransform;
 
             _marker.MoveMarker(targetLevel.anchoredPosition, in sequence);
+
+            // El foco pasa al siguiente nivel.
+            GameAudio.PlaySfx(GameAudio.MarkerMove, 0.6f);
         }
     }
 }

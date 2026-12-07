@@ -1,3 +1,4 @@
+using Picofon.Components;
 using Picofon.Core.MapPath.Events;
 
 namespace Picofon.Core.MapPath
@@ -42,8 +43,12 @@ namespace Picofon.Core.MapPath
         public void OnPointerClick(PointerEventData eventData)
         {
             if (!_enabled)
+            {
+                GameAudio.PlaySfx(GameAudio.LevelLocked, 0.5f);
                 return;
+            }
 
+            GameAudio.PlaySfx(GameAudio.LevelSelect);
             AnimateClick(_itemView);
         }
 
