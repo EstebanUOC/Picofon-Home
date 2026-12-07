@@ -128,32 +128,9 @@ namespace Picofon.Core.MapPath
 
                 bool locked = i > current;
 
-                LevelConfig config = _configurations[i & 1];
-
                 TherapyPlan plan = store.GetPlanByIndex(i);
 
-                TherapyTemplate template = plan.TherapyTemplate;
-
-                ActivityType activityType =
-                    template != null ? (ActivityType)template.TaskTypeId : ActivityType.Judge;
-
-                if (activityType != ActivityType.Judge)
-                {
-                    config = _configurations[0];
-                }
-
-                // Una escena lúdica no tiene template: antes esto lanzaba una excepción
-                // y el mapa no se dibujaba.
-                if (template != null && template.IsSps)
-                {
-                    config = _configurations[4];
-                }
-
-                // Escena lúdica: icono propio (MapManager abre LudicScene directamente).
-                if (plan.IsLudicScene && _configurations.Length > 2)
-                {
-                    config = _configurations[2];
-                }
+                LevelConfig config = ConfigFor(plan, i);
 
                 LevelType type = (i & 1) == 0 ? LevelType.Syllable : LevelType.Phoneme;
 
@@ -236,6 +213,53 @@ namespace Picofon.Core.MapPath
                     )
                 );
             }
+        }
+
+        /// <summary>
+        /// Mecánica del nivel. Desde el punto 12 la decide el backend
+        /// (plan.Mechanic); si no la envía, se usa la regla por posición.
+        /// </summary>
+        private LevelConfig ConfigFor(TherapyPlan plan, int index)
+        {
+            TherapyTemplate template = plan.TherapyTemplate;
+
+            ActivityType activityType =
+                template != null ? (ActivityType)template.TaskTypeId : ActivityType.Judge;
+
+            switch (plan.Mechanic)
+            {
+                case Mechanics.LudicScene when plan.IsLudicScene:
+                    return _configurations[2];
+                case Mechanics.Segmentation when template != null && template.IsSps:
+                    return _configurations[4];
+                case Mechanics.CrossRiver when activityType == ActivityType.Judge && template != null && !template.IsSps:
+                    return _configurations[1];
+                case Mechanics.Basket when template != null && !template.IsSps:
+                    return _configurations[0];
+            }
+
+            // Regla por posición (apps hasta la 9.2.2 y backend sin "mechanic").
+            LevelConfig config = _configurations[index & 1];
+
+            if (activityType != ActivityType.Judge)
+            {
+                config = _configurations[0];
+            }
+
+            // Una escena lúdica no tiene template: antes esto lanzaba una excepción
+            // y el mapa no se dibujaba.
+            if (template != null && template.IsSps)
+            {
+                config = _configurations[4];
+            }
+
+            // Escena lúdica: icono propio (MapManager abre LudicScene directamente).
+            if (plan.IsLudicScene && _configurations.Length > 2)
+            {
+                config = _configurations[2];
+            }
+
+            return config;
         }
 
         public void OnValidate()

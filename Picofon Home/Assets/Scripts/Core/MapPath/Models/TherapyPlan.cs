@@ -8,6 +8,15 @@ namespace Picofon.Core.MapPath.Models
         public const string LudicScene = "LUDIC_SCENE";
     }
 
+    /// <summary>Mecánica que envía el backend (punto 12).</summary>
+    public static class Mechanics
+    {
+        public const string Basket = "BASKET";
+        public const string CrossRiver = "CROSS_RIVER";
+        public const string Segmentation = "SEGMENTATION";
+        public const string LudicScene = "LUDIC_SCENE";
+    }
+
     public static class PlanModes
     {
         public const string HomeDiscovery = "HOME_DISCOVERY";
@@ -53,6 +62,10 @@ namespace Picofon.Core.MapPath.Models
         public int? DiscoveryStepId { get; init; }
 
         public LudicSceneInfo LudicScene { get; init; }
+
+        // BASKET | CROSS_RIVER | SEGMENTATION | LUDIC_SCENE. null con un backend
+        // anterior: entonces se usa la regla por posición en el mapa.
+        public string Mechanic { get; init; }
 
         public bool IsLudicScene => PlanType == PlanTypes.LudicScene;
 
