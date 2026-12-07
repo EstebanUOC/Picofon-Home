@@ -19,7 +19,6 @@ namespace Picofon.Activities.Basket
 
         private float _time = 0;
 
-        private float _prevRaw = 0f;
         private float _freq = 5;
 
         private bool _isFlying = false;
@@ -61,13 +60,8 @@ namespace Picofon.Activities.Basket
 
                 transform.position = _driblePosition.position + Vector3.up * y;
 
-                bool bounce = _prevRaw < 0 && raw >= 0f || _prevRaw > 0f && raw <= 0f;
-                if (bounce)
-                {
-                    AudioManager.Instance.PlaySFX(_bounceSfx, 0.15f);
-                }
-
-                _prevRaw = raw;
+                // Punto 39: el bote del balón ya no suena (_bounceSfx se conserva en
+                // la escena por si se quiere recuperar).
             }
         }
 
