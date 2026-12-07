@@ -74,6 +74,9 @@ namespace Picofon.Core.MapPath
 
         private RectTransform _container;
 
+        /// <summary>Planes que no se pudieron pintar en el último RenderLevels.</summary>
+        public System.Collections.Generic.List<(int planId, string error)> FailedPlans { get; } = new();
+
         public void Awake()
         {
             _container = GetComponent<RectTransform>();
@@ -90,6 +93,8 @@ namespace Picofon.Core.MapPath
 
         public void RenderLevels(LevelDataStore store, in Sequence sequence)
         {
+            FailedPlans.Clear();
+
             int count = store.GetPlansCount();
             int current = store.CurrentLevel;
             int last = store.LastLevel;
@@ -130,7 +135,19 @@ namespace Picofon.Core.MapPath
 
                 TherapyPlan plan = store.GetPlanByIndex(i);
 
-                LevelConfig config = ConfigFor(plan, i);
+                LevelConfig config;
+
+                try
+                {
+                    config = ConfigFor(plan, i);
+                }
+                catch (Exception e)
+                {
+                    // Punto 37: el nivel se pinta con el icono básico y MapManager
+                    // lo registra y lo salta.
+                    FailedPlans.Add((plan?.TherapyPlanId ?? 0, e.Message));
+                    config = _configurations[0];
+                }
 
                 LevelType type = (i & 1) == 0 ? LevelType.Syllable : LevelType.Phoneme;
 

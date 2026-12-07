@@ -98,6 +98,22 @@ namespace Picofon.Core.MapPath
                 case NextAction.Reload:
                     await LevelDataStore.Instance.LoadPlans(childId);
 
+                    // Punto 37: tras saltar un nivel que no cargaba puede no quedar
+                    // ninguno activo; entonces se piden niveles nuevos al modelo
+                    // adaptativo, como al terminar el último nivel.
+                    if (LevelDataStore.Instance.HasNoPlans())
+                    {
+                        await LoadScene("AuthScene");
+                        return;
+                    }
+
+                    if (!LevelDataStore.Instance.HasActivePlans() && MapPathPayload.IsAIEnabled)
+                    {
+                        await CalculateLearningRate(childId);
+
+                        await LevelDataStore.Instance.LoadPlans(childId);
+                    }
+
                     break;
 
                 case NextAction.CalculateLR:
@@ -116,6 +132,39 @@ namespace Picofon.Core.MapPath
             _itemManager.RenderLevels(store: LevelDataStore.Instance, sequence: in sequence);
 
             _counter.Show().Forget();
+
+            await SkipLevelsThatFailedToRender(childId);
+        }
+
+        // Evita un bucle de recargas si el backend no puede saltar los niveles.
+        private static int _renderSkipReloads;
+
+        /// <summary>Punto 37: un nivel que no se pudo pintar se registra y se salta.</summary>
+        private async UniTask SkipLevelsThatFailedToRender(string childId)
+        {
+            if (_itemManager.FailedPlans.Count == 0)
+            {
+                _renderSkipReloads = 0;
+                return;
+            }
+
+            bool skipped = false;
+
+            foreach ((int planId, string error) in _itemManager.FailedPlans)
+            {
+                skipped |= await LevelSkipper.Report(
+                    childId,
+                    planId,
+                    LevelIssueStage.MapRender,
+                    error
+                );
+            }
+
+            if (skipped && _renderSkipReloads++ < 2)
+            {
+                MapPathPayload.NextAction = NextAction.Reload;
+                SceneManager.LoadScene("MapPathScene");
+            }
         }
 
         private async UniTask CalculateLearningRate(string childId)
@@ -224,7 +273,9 @@ namespace Picofon.Core.MapPath
 
             if (template == null)
             {
-                PerformanceLog.LogWarning($"[Map] Plan {plan.TherapyPlanId} sin template; no se puede jugar.");
+                // Punto 37: se registra, se salta y el mapa sigue con el siguiente.
+                PerformanceLog.LogWarning($"[Map] Plan {plan.TherapyPlanId} sin template; se salta.");
+                SkipBrokenPlan(plan).Forget();
                 return;
             }
 
@@ -265,6 +316,19 @@ namespace Picofon.Core.MapPath
             }
 
             SceneManager.LoadScene(scene);
+        }
+
+        private async UniTaskVoid SkipBrokenPlan(TherapyPlan plan)
+        {
+            await LevelSkipper.Report(
+                plan.ChildId,
+                plan.TherapyPlanId,
+                LevelIssueStage.NoTemplate,
+                $"plan_type={plan.PlanType}"
+            );
+
+            MapPathPayload.NextAction = NextAction.Reload;
+            SceneManager.LoadScene("MapPathScene");
         }
 
         private async UniTask LoadOralnitas(string childId)

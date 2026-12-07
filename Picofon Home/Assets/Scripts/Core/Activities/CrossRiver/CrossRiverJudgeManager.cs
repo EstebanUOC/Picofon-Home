@@ -138,9 +138,8 @@ namespace Picofon.Activities.CrossRiver
             {
                 PerformanceLog.LogError($"Error loading activities: {result.Message}");
 
-                _fade.StopAndZoom();
-
-                await _modalGame.ShowWarning();
+                // Punto 37: se registra, se salta el nivel y se vuelve al mapa.
+                await LevelSkipper.SkipAndReturnToMap(LevelIssueStage.LoadActivities, result.Message);
                 return;
             }
 
@@ -152,14 +151,11 @@ namespace Picofon.Activities.CrossRiver
                 _fade.Load();
                 await UniTask.WaitForSeconds(1f);
 
-                TherapyPlanService therapyPlanService = new(0);
-
-                await therapyPlanService.ChangePlanStatus(
-                    id: @params.PlanId,
-                    status: TherapyStatus.Cancelled
+                await LevelSkipper.SkipAndReturnToMap(
+                    LevelIssueStage.NoActivities,
+                    "no activities",
+                    cancelIfNotSkipped: true
                 );
-
-                _ = _fade.Stop(onComplete: () => SceneManager.LoadScene("MapPathScene"));
                 return;
             }
 

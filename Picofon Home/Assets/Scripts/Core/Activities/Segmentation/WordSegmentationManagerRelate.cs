@@ -213,7 +213,8 @@ namespace Picofon.Activities.Segmentation
                     $"[WordSegmentation] Error loading activities: {result.Message}"
                 );
 
-                _fade.StopAndZoom();
+                // Punto 37: se registra, se salta el nivel y se vuelve al mapa.
+                await LevelSkipper.SkipAndReturnToMap(LevelIssueStage.LoadActivities, result.Message);
                 return;
             }
 
@@ -221,7 +222,11 @@ namespace Picofon.Activities.Segmentation
             {
                 PerformanceLog.LogWarning("[WordSegmentation] No activities found.");
 
-                _fade.StopAndZoom();
+                await LevelSkipper.SkipAndReturnToMap(
+                    LevelIssueStage.NoActivities,
+                    "no activities",
+                    cancelIfNotSkipped: true
+                );
                 return;
             }
 
