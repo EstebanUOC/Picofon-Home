@@ -62,13 +62,12 @@ namespace Picofon.Core.Auth
 
             _ageInput.onValidateInput = ValidateDateChar;
 
-            _nameInput.onSelect.AddListener(OnInputSelected);
-            _lastNameInput.onSelect.AddListener(OnInputSelected);
-            _ageInput.onSelect.AddListener(OnInputSelected);
-
-            _nameInput.onEndEdit.AddListener(ValidateInputs);
-            _lastNameInput.onEndEdit.AddListener(ValidateInputs);
-            _ageInput.onEndEdit.AddListener(ValidateInputs);
+            // Se valida mientras se escribe: antes solo al salir del campo, y al
+            // tocar un campo se desactivaba Continuar, así que en el móvil (con
+            // el teclado abierto) el primer toque en Continuar no hacía nada.
+            _nameInput.onValueChanged.AddListener(ValidateInputs);
+            _lastNameInput.onValueChanged.AddListener(ValidateInputs);
+            _ageInput.onValueChanged.AddListener(ValidateInputs);
 
             OnEnable();
         }
@@ -126,14 +125,12 @@ namespace Picofon.Core.Auth
             data.BirthDate = formattedDate;
         }
 
-        private void OnInputSelected(string _)
-        {
-            _submit.Interactable = false;
-        }
-
         private void ValidateInputs(string _)
         {
-            if (_ageInput.text.Length < 10 || _nameInput.text.Length < 3)
+            // Basta un nombre o alias no vacío (antes pedía 3 letras y un niño
+            // llamado "Qa" o "Li" no podía continuar). El backend solo exige
+            // que no esté vacío.
+            if (_ageInput.text.Length < 10 || string.IsNullOrWhiteSpace(_nameInput.text))
             {
                 _submit.Interactable = false;
                 return;
