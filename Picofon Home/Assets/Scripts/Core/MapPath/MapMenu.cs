@@ -53,6 +53,12 @@ namespace Picofon.Core
             {
                 HandlePlayButtonClick().Forget();
             };
+
+            // El vídeo solo existe en catalán: en castellano no se ofrece.
+            if (GamePrefs.PreferredLanguage != "CA")
+            {
+                _playButton.gameObject.SetActive(false);
+            }
         }
 
         private void HandleButtonClick()
