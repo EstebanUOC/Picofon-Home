@@ -43,6 +43,29 @@ namespace Picofon.Activities.Basket
             _summary.SetActive(false);
             _warning.SetActive(false);
             _final.SetActive(false);
+
+            TranslateTexts();
+        }
+
+        /// <summary>
+        /// Los textos del prefab están escritos en catalán; con la app en
+        /// castellano se cambian aquí (punto 41).
+        /// </summary>
+        private void TranslateTexts()
+        {
+            if (GamePrefs.PreferredLanguage == "CA")
+                return;
+
+            foreach (TMP_Text text in GetComponentsInChildren<TMP_Text>(true))
+            {
+                if (string.IsNullOrEmpty(text.text))
+                    continue;
+
+                if (text.text.Contains("ben fet"))
+                    text.text = "Has completado todas las tareas, ¡muy bien!";
+                else if (text.text.Contains("carregar"))
+                    text.text = "No se ha podido cargar este nivel, sigue con el siguiente.";
+            }
         }
 
         public async UniTask<bool> ShowFinal(string text)
