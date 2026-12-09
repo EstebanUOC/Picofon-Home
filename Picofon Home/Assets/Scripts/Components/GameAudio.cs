@@ -37,6 +37,19 @@ namespace Picofon.Components
         private float _nextScan;
         private bool _ducked;
 
+        private const string MutedKey = "MusicMuted";
+
+        /// <summary>Punto 52: la familia puede quitar la música desde el menú del mapa.</summary>
+        public static bool MusicMuted
+        {
+            get => PlayerPrefs.GetInt(MutedKey, 0) == 1;
+            set
+            {
+                PlayerPrefs.SetInt(MutedKey, value ? 1 : 0);
+                PlayerPrefs.Save();
+            }
+        }
+
         public static void PlaySfx(string name, float volume = 0.8f)
         {
             GameAudio audio = Instance;
@@ -127,6 +140,11 @@ namespace Picofon.Components
             }
 
             float target = _ducked ? _musicVolume * DuckFactor : _musicVolume;
+
+            if (MusicMuted)
+            {
+                target = 0f;
+            }
             _music.volume = Mathf.MoveTowards(
                 _music.volume,
                 target,
