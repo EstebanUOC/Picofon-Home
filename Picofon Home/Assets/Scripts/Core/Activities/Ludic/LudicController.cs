@@ -91,6 +91,50 @@ namespace Picofon.Activities
                 _music.volume = 0.25f;
                 _music.Play();
             }
+
+            PlayIntroAsync().Forget();
+        }
+
+        /// <summary>
+        /// Punto 46: instrucción hablada al empezar (Resources/Audio/Ludic/ludic_intro_es|ca).
+        /// La música baja mientras suena. Si falta el audio del idioma, no suena nada.
+        /// </summary>
+        private async UniTaskVoid PlayIntroAsync()
+        {
+            AudioClip intro = Resources.Load<AudioClip>(
+                UiLanguage.Text("Audio/Ludic/ludic_intro_es", "Audio/Ludic/ludic_intro_ca")
+            );
+
+            if (intro == null)
+            {
+                return;
+            }
+
+            AudioSource voice = gameObject.AddComponent<AudioSource>();
+            voice.playOnAwake = false;
+            voice.clip = intro;
+
+            await UniTask.WaitForSeconds(0.6f);
+
+            if (this == null || _ending)
+            {
+                return;
+            }
+
+            float musicVolume = _music != null ? _music.volume : 0f;
+
+            if (_music != null)
+            {
+                _music.volume = musicVolume * 0.3f;
+            }
+
+            voice.Play();
+            await UniTask.WaitUntil(() => this == null || !voice.isPlaying);
+
+            if (this != null && _music != null && !_ending)
+            {
+                _music.volume = musicVolume;
+            }
         }
 
         private void PlaySfx(AudioClip clip, float volume)
