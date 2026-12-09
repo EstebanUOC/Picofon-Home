@@ -7,6 +7,7 @@ namespace Picofon.Core.Auth
 {
     using System;
     using System.Globalization;
+    using System.Text;
     using TMPro;
     using UnityEngine;
 
@@ -61,6 +62,13 @@ namespace Picofon.Core.Auth
             };
 
             _ageInput.onValidateInput = ValidateDateChar;
+
+            // Punto 53: basta escribir los números (01022021); las barras se
+            // ponen solas y el teclado del móvil es numérico.
+            _ageInput.contentType = TMP_InputField.ContentType.Custom;
+            _ageInput.keyboardType = TouchScreenKeyboardType.NumberPad;
+            _ageInput.characterLimit = 10;
+            _ageInput.onValueChanged.AddListener(FormatDate);
 
             // Se valida mientras se escribe: antes solo al salir del campo, y al
             // tocar un campo se desactivaba Continuar, así que en el móvil (con
@@ -270,24 +278,52 @@ namespace Picofon.Core.Auth
 
         private char ValidateDateChar(string text, int charIndex, char addedChar)
         {
-            if (!char.IsDigit(addedChar) && addedChar != '/')
-                return '\0';
+            // Solo números; las barras las añade FormatDate.
+            return char.IsDigit(addedChar) || addedChar == '/' ? addedChar : '\0';
+        }
 
-            if (charIndex == 2 || charIndex == 5)
+        private bool _formatting;
+
+        /// <summary>Convierte lo escrito a dd/mm/aaaa añadiendo las barras.</summary>
+        private void FormatDate(string value)
+        {
+            if (_formatting)
+                return;
+
+            StringBuilder digits = new();
+
+            foreach (char c in value)
             {
-                if (addedChar != '/')
-                    return '\0';
+                if (char.IsDigit(c) && digits.Length < 8)
+                    digits.Append(c);
             }
-            else
+
+            StringBuilder formatted = new();
+
+            for (int i = 0; i < digits.Length; i++)
             {
-                if (!char.IsDigit(addedChar))
-                    return '\0';
+                if (i == 2 || i == 4)
+                    formatted.Append('/');
+
+                formatted.Append(digits[i]);
             }
 
-            if (text.Length >= 10)
-                return '\0';
+            string result = formatted.ToString();
 
-            return addedChar;
+            // Al borrar justo después de una barra, que no vuelva a aparecer.
+            if (value.EndsWith("/") && result.Length < value.Length && digits.Length is 2 or 4)
+                result += "/";
+
+            if (result == value)
+                return;
+
+            _formatting = true;
+            _ageInput.SetTextWithoutNotify(result);
+            _ageInput.caretPosition = result.Length;
+            _ageInput.stringPosition = result.Length;
+            _formatting = false;
+
+            ValidateInputs(result);
         }
     }
 }
