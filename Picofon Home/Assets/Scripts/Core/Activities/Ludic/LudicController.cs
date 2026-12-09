@@ -7,6 +7,7 @@ namespace Picofon.Activities
 {
     using System;
     using Cysharp.Threading.Tasks;
+    using PrimeTween;
     using TMPro;
     using UnityEngine;
     using UnityEngine.SceneManagement;
@@ -38,6 +39,8 @@ namespace Picofon.Activities
         private bool _ending;
         private float _startTime;
 
+        private Canvas _hudCanvas;
+        private AudioClip _winClip;
         private TMP_Text _shotsText;
         private TMP_Text _friendsText;
 
@@ -73,6 +76,7 @@ namespace Picofon.Activities
             _shotClip = Resources.Load<AudioClip>("Audio/Ludic/ludic_shot");
             _hitClip = Resources.Load<AudioClip>("Audio/Ludic/ludic_hit");
             _poofClip = Resources.Load<AudioClip>("Audio/Ludic/ludic_poof");
+            _winClip = Resources.Load<AudioClip>("Audio/Ludic/ludic_win");
 
             _sfx = gameObject.AddComponent<AudioSource>();
             _sfx.playOnAwake = false;
@@ -166,7 +170,7 @@ namespace Picofon.Activities
 
             _ending = true;
 
-            // Deja ver al último amigo antes de salir.
+            // Deja ver al último amigo antes del cierre.
             await UniTask.WaitForSeconds(EndDelaySeconds);
 
             if (_music != null)
@@ -174,34 +178,218 @@ namespace Picofon.Activities
                 _music.Stop();
             }
 
-            if (_planId != 0)
-            {
-                LudicSceneService service = new(0);
+            // El resultado se guarda mientras se ve el cierre.
+            UniTask save = SaveResultAsync();
 
-                ApiResult<LudicSceneResultData> result = await service.PostResult(
-                    _planId,
-                    new LudicSceneResultRequest
-                    {
-                        ShotsUsed = _shotsUsed,
-                        FriendsFreed = _cloudManager.FriendsFreed,
-                        DurationSeconds = Time.time - _startTime,
-                    }
-                );
+            // Punto 46: cierre visual sin texto (los niños aún no leen):
+            // amigos liberados con su número, confeti y un "tirin".
+            await ShowEndPanelAsync(_cloudManager.FriendsFreed);
 
-                if (!result.Success)
-                {
-                    // El plan sigue ACTIVE: el niño podrá volver a jugarla.
-                    PerformanceLog.LogError($"[Ludic] No se pudo guardar el resultado: {result.Message}");
-                }
-
-                LevelDataStore.Instance?.LevelCompleted();
-
-                MapPathPayload.NextAction = LevelPayload.IsFinalLevel
-                    ? NextAction.CalculateLR
-                    : NextAction.Reload;
-            }
+            await save;
 
             SceneManager.LoadScene("MapPathScene");
+        }
+
+        private async UniTask SaveResultAsync()
+        {
+            if (_planId == 0)
+            {
+                return;
+            }
+
+            LudicSceneService service = new(0);
+
+            ApiResult<LudicSceneResultData> result = await service.PostResult(
+                _planId,
+                new LudicSceneResultRequest
+                {
+                    ShotsUsed = _shotsUsed,
+                    FriendsFreed = _cloudManager.FriendsFreed,
+                    DurationSeconds = Time.time - _startTime,
+                }
+            );
+
+            if (!result.Success)
+            {
+                // El plan sigue ACTIVE: el niño podrá volver a jugarla.
+                PerformanceLog.LogError($"[Ludic] No se pudo guardar el resultado: {result.Message}");
+            }
+
+            LevelDataStore.Instance?.LevelCompleted();
+
+            MapPathPayload.NextAction = LevelPayload.IsFinalLevel
+                ? NextAction.CalculateLR
+                : NextAction.Reload;
+        }
+
+        private const float EndPanelAutoCloseSeconds = 8f;
+
+        private async UniTask ShowEndPanelAsync(int friendsFreed)
+        {
+            if (_hudCanvas == null)
+            {
+                return;
+            }
+
+            Transform root = _hudCanvas.transform;
+
+            // Fondo oscuro.
+            Image dim = NewImage("End Dim", root, null, new Color(0.05f, 0.03f, 0.15f, 0f));
+            Stretch(dim.rectTransform);
+            Tween.Alpha(dim, 0.7f, 0.4f);
+
+            // Tarjeta central.
+            Image card = NewImage("End Card", root, null, new Color32(92, 70, 190, 255));
+            card.rectTransform.sizeDelta = new Vector2(1100, 640);
+            Image border = NewImage("Border", card.transform, null, new Color32(255, 255, 255, 255));
+            border.rectTransform.sizeDelta = new Vector2(1060, 600);
+            Image inner = NewImage("Inner", card.transform, null, new Color32(72, 52, 160, 255));
+            inner.rectTransform.sizeDelta = new Vector2(1040, 580);
+            card.transform.localScale = Vector3.zero;
+            Tween.Scale(card.transform, Vector3.one, 0.5f, Ease.OutBack);
+
+            // Amigos liberados (hasta 5 dibujados) saltando.
+            Sprite[] friends =
+            {
+                Resources.Load<Sprite>("Images/Ludic/Friends/friend_1"),
+                Resources.Load<Sprite>("Images/Ludic/Friends/friend_2"),
+                Resources.Load<Sprite>("Images/Ludic/Friends/friend_3"),
+            };
+
+            int drawn = Mathf.Clamp(friendsFreed, 1, 5);
+            float spacing = 190f;
+
+            for (int i = 0; i < drawn; i++)
+            {
+                Sprite sprite = friendsFreed == 0
+                    ? Resources.Load<Sprite>("Images/CrossRiver/Lluni")
+                    : friends[i % friends.Length];
+
+                Image friend = NewImage("Friend", card.transform, sprite, Color.white);
+                friend.preserveAspect = true;
+                friend.rectTransform.sizeDelta = new Vector2(170, 200);
+                friend.rectTransform.anchoredPosition = new Vector2((i - (drawn - 1) / 2f) * spacing, 90);
+
+                Tween.LocalPositionY(
+                    friend.transform,
+                    endValue: 130,
+                    duration: 0.45f,
+                    ease: Ease.OutQuad,
+                    cycles: -1,
+                    cycleMode: CycleMode.Yoyo,
+                    startDelay: 0.5f + i * 0.12f
+                );
+            }
+
+            // Lluni pequeño + número grande de amigos liberados.
+            Sprite lluni = Resources.Load<Sprite>("Images/CrossRiver/Lluni");
+            Image lluniIcon = NewImage("Lluni", card.transform, lluni, Color.white);
+            lluniIcon.preserveAspect = true;
+            lluniIcon.rectTransform.sizeDelta = new Vector2(130, 150);
+            lluniIcon.rectTransform.anchoredPosition = new Vector2(-90, -170);
+
+            TMP_Text count = CreateText(card.transform, Vector2.zero, 150, TextAlignmentOptions.Center);
+            RectTransform countRect = count.rectTransform;
+            countRect.anchorMin = countRect.anchorMax = countRect.pivot = new Vector2(0.5f, 0.5f);
+            countRect.anchoredPosition = new Vector2(70, -170);
+            countRect.sizeDelta = new Vector2(260, 180);
+            count.SetText(friendsFreed.ToString());
+
+            // Botón grande de continuar (tick verde, sin texto).
+            Image button = NewImage("Continue", root, null, new Color32(255, 255, 255, 255));
+            button.rectTransform.sizeDelta = new Vector2(190, 190);
+            button.rectTransform.anchoredPosition = new Vector2(0, -430);
+            Image buttonFill = NewImage("Fill", button.transform, null, new Color32(76, 186, 80, 255));
+            buttonFill.rectTransform.sizeDelta = new Vector2(166, 166);
+            Image tickShort = NewImage("Tick", button.transform, null, Color.white);
+            tickShort.rectTransform.sizeDelta = new Vector2(62, 26);
+            tickShort.rectTransform.anchoredPosition = new Vector2(-28, -6);
+            tickShort.rectTransform.localRotation = Quaternion.Euler(0, 0, -45);
+            Image tickLong = NewImage("Tick", button.transform, null, Color.white);
+            tickLong.rectTransform.sizeDelta = new Vector2(112, 26);
+            tickLong.rectTransform.anchoredPosition = new Vector2(16, 10);
+            tickLong.rectTransform.localRotation = Quaternion.Euler(0, 0, 45);
+            button.transform.localScale = Vector3.zero;
+            Tween.Scale(button.transform, Vector3.one, 0.4f, Ease.OutBack, startDelay: 0.8f);
+
+            bool pressed = false;
+            button.raycastTarget = true;
+
+            if (UnityEngine.EventSystems.EventSystem.current == null)
+            {
+                new GameObject(
+                    "EventSystem",
+                    typeof(UnityEngine.EventSystems.EventSystem),
+                    typeof(UnityEngine.EventSystems.StandaloneInputModule)
+                );
+            }
+
+            Button uiButton = button.gameObject.AddComponent<Button>();
+            uiButton.onClick.AddListener(() => pressed = true);
+
+            PlaySfx(_winClip, 1f);
+            SpawnConfetti(root);
+
+            float until = Time.time + EndPanelAutoCloseSeconds;
+            await UniTask.WaitUntil(() => pressed || Time.time >= until);
+        }
+
+        private static void SpawnConfetti(Transform root)
+        {
+            Color32[] colors =
+            {
+                new(255, 214, 64, 255),
+                new(255, 105, 135, 255),
+                new(90, 200, 250, 255),
+                new(120, 220, 120, 255),
+                new(190, 130, 255, 255),
+            };
+
+            for (int i = 0; i < 70; i++)
+            {
+                Image piece = NewImage("Confetti", root, null, colors[i % colors.Length]);
+                piece.rectTransform.sizeDelta = new Vector2(UnityEngine.Random.Range(14, 26), UnityEngine.Random.Range(24, 40));
+                float x = UnityEngine.Random.Range(-980f, 980f);
+                piece.rectTransform.anchoredPosition = new Vector2(x, 620 + UnityEngine.Random.Range(0f, 300f));
+                piece.rectTransform.localRotation = Quaternion.Euler(0, 0, UnityEngine.Random.Range(0f, 360f));
+
+                float duration = UnityEngine.Random.Range(2.2f, 3.6f);
+                float delay = UnityEngine.Random.Range(0f, 0.8f);
+
+                Tween.UIAnchoredPosition(
+                    piece.rectTransform,
+                    new Vector2(x + UnityEngine.Random.Range(-160f, 160f), -650),
+                    duration,
+                    Ease.InQuad,
+                    startDelay: delay
+                );
+                Tween.LocalRotation(
+                    piece.transform,
+                    new Vector3(0, 0, UnityEngine.Random.Range(360f, 900f)),
+                    duration,
+                    startDelay: delay
+                );
+            }
+        }
+
+        private static Image NewImage(string name, Transform parent, Sprite sprite, Color color)
+        {
+            GameObject go = new(name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            Image image = go.GetComponent<Image>();
+            image.sprite = sprite;
+            image.color = color;
+            image.raycastTarget = false;
+            RectTransform rect = image.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            return image;
+        }
+
+        private static void Stretch(RectTransform rect)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
         }
 
         private void RefreshHud()
@@ -223,6 +411,8 @@ namespace Picofon.Activities
         {
             GameObject canvasObject = new("Ludic HUD", typeof(Canvas), typeof(CanvasScaler));
             Canvas canvas = canvasObject.GetComponent<Canvas>();
+            _hudCanvas = canvas;
+            canvasObject.AddComponent<GraphicRaycaster>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 50;
 
