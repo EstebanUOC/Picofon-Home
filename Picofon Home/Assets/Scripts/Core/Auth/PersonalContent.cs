@@ -7,9 +7,9 @@ namespace Picofon.Core.Auth
 {
     using System;
     using System.Globalization;
-    using System.Text;
     using TMPro;
     using UnityEngine;
+    using UnityEngine.UI;
 
     public class PersonalContent : MonoBehaviour
     {
@@ -61,14 +61,9 @@ namespace Picofon.Core.Auth
                 _advicePanel.SetActive(!_advicePanel.activeSelf);
             };
 
-            _ageInput.onValidateInput = ValidateDateChar;
-
-            // Punto 53: basta escribir los números (01022021); las barras se
-            // ponen solas y el teclado del móvil es numérico.
-            _ageInput.contentType = TMP_InputField.ContentType.Custom;
-            _ageInput.keyboardType = TouchScreenKeyboardType.NumberPad;
-            _ageInput.characterLimit = 10;
-            _ageInput.onValueChanged.AddListener(FormatDate);
+            // Fecha de nacimiento: se elige mes y año en un selector (el día no
+            // se pide; se envía el 1). Solo se ofrecen fechas de 3 a 6 años.
+            SetUpBirthPicker();
 
             // Se valida mientras se escribe: antes solo al salir del campo, y al
             // tocar un campo se desactivaba Continuar, así que en el móvil (con
@@ -77,7 +72,6 @@ namespace Picofon.Core.Auth
 
             _nameInput.onValueChanged.AddListener(ValidateInputs);
             _lastNameInput.onValueChanged.AddListener(ValidateInputs);
-            _ageInput.onValueChanged.AddListener(ValidateInputs);
 
             OnEnable();
             ValidateInputs(string.Empty);
@@ -87,7 +81,8 @@ namespace Picofon.Core.Auth
         {
             _nameInput.text = data.FirstName;
             _lastNameInput.text = data.LastName;
-            _ageInput.text = DateTime.Parse(data.BirthDate).ToString("dd/MM/yyyy");
+            DateTime date = DateTime.Parse(data.BirthDate, CultureInfo.InvariantCulture);
+            SetBirth(date.Month, date.Year);
         }
 
         /// <summary>Recupera lo ya escrito al volver desde la pantalla siguiente.</summary>
@@ -95,9 +90,8 @@ namespace Picofon.Core.Auth
         {
             _nameInput.text = data.FirstName;
             _lastNameInput.text = data.LastName;
-            _ageInput.text = DateTime
-                .ParseExact(data.BirthDate, "yyyy-MM-dd", CultureInfo.InvariantCulture)
-                .ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+            DateTime date = DateTime.ParseExact(data.BirthDate, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+            SetBirth(date.Month, date.Year);
 
             _submit.Interactable = true;
             SetHint(string.Empty);
@@ -116,7 +110,7 @@ namespace Picofon.Core.Auth
         {
             _nameInput.text = string.Empty;
             _lastNameInput.text = string.Empty;
-            _ageInput.text = string.Empty;
+            SetBirth(0, 0);
 
             // Con el formulario vacío no se puede continuar.
             _submit.Interactable = false;
@@ -132,10 +126,7 @@ namespace Picofon.Core.Auth
             data.FirstName = _nameInput.text;
             data.LastName = _lastNameInput.text;
 
-            string formattedDate =
-                $"{_ageInput.text.Substring(6, 4)}-{_ageInput.text.Substring(3, 2)}-{_ageInput.text[..2]}";
-
-            data.BirthDate = formattedDate;
+            data.BirthDate = $"{_birthYear:0000}-{_birthMonth:00}-01";
         }
 
         private void ValidateInputs(string _)
@@ -144,8 +135,8 @@ namespace Picofon.Core.Auth
             // llamado "Qa" o "Li" no podía continuar). El backend solo exige
             // que no esté vacío.
             bool hasName = !string.IsNullOrWhiteSpace(_nameInput.text);
-            bool hasDate = _ageInput.text.Length >= 10;
-            bool started = _nameInput.text.Length + _lastNameInput.text.Length + _ageInput.text.Length > 0;
+            bool hasDate = _birthMonth > 0 && _birthYear > 0;
+            bool started = _nameInput.text.Length + _lastNameInput.text.Length > 0 || hasDate;
 
             _submit.Interactable = hasName && hasDate;
 
@@ -157,7 +148,7 @@ namespace Picofon.Core.Auth
             if (started && !hasName)
                 hint = Catalan ? "Falta el nom del nen o la nena." : "Falta el nombre del niño o la niña.";
             else if (started && !hasDate)
-                hint = Catalan ? "Falta la data completa, ex. 01/02/2021" : "Falta la fecha completa, ej. 01/02/2021";
+                hint = Catalan ? "Falta triar el mes i l'any de naixement." : "Falta elegir el mes y el año de nacimiento.";
 
             SetHint(hint);
         }
@@ -228,7 +219,7 @@ namespace Picofon.Core.Auth
 
         private void OnSubmit()
         {
-            if (!ValidateDate(_ageInput.text))
+            if (!IsValidBirth(_birthMonth, _birthYear))
             {
                 _ = _uiManager.ShowModal(
                     new ModalData
@@ -248,82 +239,229 @@ namespace Picofon.Core.Auth
             OnValidationSuccess?.Invoke();
         }
 
-        private bool ValidateDate(string date)
+        private int _birthMonth;
+        private int _birthYear;
+
+        /// <summary>
+        /// Igual que el backend: solo hay niveles de 3 a 6 años (36 a 83 meses),
+        /// contando la edad desde el día 1 del mes elegido.
+        /// </summary>
+        private static bool IsValidBirth(int month, int year)
         {
-            if (
-                !DateTime.TryParseExact(
-                    date,
-                    "dd/MM/yyyy",
-                    CultureInfo.InvariantCulture,
-                    DateTimeStyles.None,
-                    out DateTime birthDate
-                )
-            )
-            {
-                PerformanceLog.Log("Fecha de nacimiento no tiene el formato correcto.");
+            if (month < 1 || month > 12 || year < 1)
                 return false;
-            }
 
             DateTime today = DateTime.Today;
-
-            int age = today.Year - birthDate.Year;
-
-            if (birthDate > today.AddYears(-age))
-                age--;
-
-            // Igual que el backend: solo hay home discovery de 3 a 6 años
-            // (36 a 83 meses). Con 7 años el niño se creaba sin niveles.
-            return age >= 3 && age <= 6;
+            int months = (today.Year - year) * 12 + today.Month - month;
+            return months >= 36 && months <= 83;
         }
 
-        private char ValidateDateChar(string text, int charIndex, char addedChar)
+        private static readonly string[] MonthsEs =
         {
-            // Solo números; las barras las añade FormatDate.
-            return char.IsDigit(addedChar) || addedChar == '/' ? addedChar : '\0';
+            "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+            "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
+        };
+
+        private static readonly string[] MonthsCa =
+        {
+            "Gener", "Febrer", "Març", "Abril", "Maig", "Juny",
+            "Juliol", "Agost", "Setembre", "Octubre", "Novembre", "Desembre",
+        };
+
+        private static string MonthName(int month) => (Catalan ? MonthsCa : MonthsEs)[month - 1];
+
+        private void SetBirth(int month, int year)
+        {
+            _birthMonth = month;
+            _birthYear = year;
+
+            _ageInput.SetTextWithoutNotify(month > 0 && year > 0 ? $"{MonthName(month)} {year}" : string.Empty);
+
+            if (_hint != null)
+                ValidateInputs(string.Empty);
         }
 
-        private bool _formatting;
-
-        /// <summary>Convierte lo escrito a dd/mm/aaaa añadiendo las barras.</summary>
-        private void FormatDate(string value)
+        private void SetUpBirthPicker()
         {
-            if (_formatting)
-                return;
+            _ageInput.readOnly = true;
 
-            StringBuilder digits = new();
+            if (_ageInput.placeholder is TMP_Text placeholder)
+                placeholder.text = Catalan ? "Mes i any" : "Mes y año";
 
-            foreach (char c in value)
+            // Una capa transparente encima del campo recibe el toque, así no se
+            // abre el teclado.
+            GameObject cover = new("Birth Picker Opener", typeof(RectTransform), typeof(Image), typeof(Button));
+            cover.transform.SetParent(_ageInput.transform, false);
+            RectTransform rect = cover.GetComponent<RectTransform>();
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            cover.GetComponent<Image>().color = new Color(0, 0, 0, 0);
+            cover.GetComponent<Button>().onClick.AddListener(OpenBirthPicker);
+        }
+
+        private GameObject _picker;
+
+        private void OpenBirthPicker()
+        {
+            if (_picker != null)
+                Destroy(_picker);
+
+            Canvas root = _ageInput.GetComponentInParent<Canvas>().rootCanvas;
+            RectTransform rootRect = (RectTransform)root.transform;
+            Vector2 size = rootRect.rect.size;
+            TMP_FontAsset font = _ageInput.textComponent.font;
+
+            int month = _birthMonth;
+            int year = _birthYear;
+
+            _picker = new GameObject("Birth Picker", typeof(RectTransform), typeof(Image), typeof(Button));
+            _picker.transform.SetParent(root.transform, false);
+            RectTransform pickerRect = (RectTransform)_picker.transform;
+            pickerRect.anchorMin = Vector2.zero;
+            pickerRect.anchorMax = Vector2.one;
+            pickerRect.offsetMin = pickerRect.offsetMax = Vector2.zero;
+            _picker.GetComponent<Image>().color = new Color(0, 0, 0, 0.55f);
+            _picker.GetComponent<Button>().onClick.AddListener(() => Destroy(_picker));
+
+            float unit = Mathf.Min(size.x * 0.9f / 12f, size.y * 0.92f / 9.4f);
+            float width = unit * 12f;
+
+            RectTransform card = PickerBox(_picker.transform, new Vector2(width, unit * 9.4f), Vector2.zero, Color.white, null);
+            card.gameObject.AddComponent<Button>().transition = Selectable.Transition.None;
+
+            PickerLabel(card, Catalan ? "Mes i any de naixement" : "Mes y año de nacimiento", font, unit * 0.62f,
+                new Vector2(0, unit * 3.95f), new Vector2(width, unit), new Color32(70, 60, 120, 255));
+
+            DateTime today = DateTime.Today;
+            int firstYear = today.AddMonths(-83).Year;
+            int lastYear = today.AddMonths(-36).Year;
+            int years = lastYear - firstYear + 1;
+
+            Button[] yearButtons = new Button[years];
+            Button[] monthButtons = new Button[12];
+            Button ok = null;
+
+            Color32 normal = new(236, 233, 248, 255);
+            Color32 selected = new(92, 70, 190, 255);
+            Color32 disabled = new(245, 245, 245, 255);
+
+            void Refresh()
             {
-                if (char.IsDigit(c) && digits.Length < 8)
-                    digits.Append(c);
+                for (int i = 0; i < years; i++)
+                    Paint(yearButtons[i], firstYear + i == year, true);
+
+                for (int m = 1; m <= 12; m++)
+                {
+                    bool valid = year == 0 || IsValidBirth(m, year);
+                    Paint(monthButtons[m - 1], m == month && valid, valid);
+                }
+
+                bool ready = IsValidBirth(month, year);
+                ok.interactable = ready;
+                ok.GetComponent<Image>().color = ready ? new Color32(76, 186, 80, 255) : new Color32(200, 200, 200, 255);
+                ok.GetComponentInChildren<TMP_Text>().color = Color.white;
             }
 
-            StringBuilder formatted = new();
-
-            for (int i = 0; i < digits.Length; i++)
+            void Paint(Button button, bool isSelected, bool enabled)
             {
-                if (i == 2 || i == 4)
-                    formatted.Append('/');
-
-                formatted.Append(digits[i]);
+                button.interactable = enabled;
+                button.GetComponent<Image>().color = isSelected ? selected : enabled ? normal : disabled;
+                TMP_Text label = button.GetComponentInChildren<TMP_Text>();
+                label.color = isSelected ? Color.white : enabled ? new Color32(50, 45, 80, 255) : new Color32(190, 190, 190, 255);
             }
 
-            string result = formatted.ToString();
+            // Años en una fila.
+            float yearWidth = (width - unit) / years;
 
-            // Al borrar justo después de una barra, que no vuelva a aparecer.
-            if (value.EndsWith("/") && result.Length < value.Length && digits.Length is 2 or 4)
-                result += "/";
+            for (int i = 0; i < years; i++)
+            {
+                int value = firstYear + i;
+                float x = -width / 2 + unit / 2 + yearWidth * (i + 0.5f);
+                yearButtons[i] = PickerButton(card, value.ToString(), font, unit * 0.6f,
+                    new Vector2(x, unit * 2.7f), new Vector2(yearWidth - unit * 0.2f, unit * 1.15f));
+                yearButtons[i].onClick.AddListener(() =>
+                {
+                    year = value;
+                    if (!IsValidBirth(month, year))
+                        month = 0;
+                    Refresh();
+                });
+            }
 
-            if (result == value)
-                return;
+            // Meses en 4 columnas x 3 filas.
+            float monthWidth = (width - unit) / 4f;
 
-            _formatting = true;
-            _ageInput.SetTextWithoutNotify(result);
-            _ageInput.caretPosition = result.Length;
-            _ageInput.stringPosition = result.Length;
-            _formatting = false;
+            for (int m = 1; m <= 12; m++)
+            {
+                int value = m;
+                int col = (m - 1) % 4;
+                int row = (m - 1) / 4;
+                float x = -width / 2 + unit / 2 + monthWidth * (col + 0.5f);
+                float y = unit * 1.2f - row * unit * 1.35f;
+                monthButtons[m - 1] = PickerButton(card, MonthName(m), font, unit * 0.46f,
+                    new Vector2(x, y), new Vector2(monthWidth - unit * 0.2f, unit * 1.15f));
+                monthButtons[m - 1].onClick.AddListener(() =>
+                {
+                    month = value;
+                    Refresh();
+                });
+            }
 
-            ValidateInputs(result);
+            ok = PickerButton(card, Catalan ? "D'acord" : "Aceptar", font, unit * 0.55f,
+                new Vector2(0, -unit * 3.6f), new Vector2(unit * 4f, unit * 1.2f));
+            ok.onClick.AddListener(() =>
+            {
+                SetBirth(month, year);
+                Destroy(_picker);
+            });
+
+            Refresh();
+        }
+
+        private static RectTransform PickerBox(Transform parent, Vector2 size, Vector2 position, Color color, string name)
+        {
+            GameObject go = new(name ?? "Box", typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            go.GetComponent<Image>().color = color;
+            RectTransform rect = (RectTransform)go.transform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = size;
+            rect.anchoredPosition = position;
+            return rect;
+        }
+
+        private static TMP_Text PickerLabel(Transform parent, string text, TMP_FontAsset font, float fontSize, Vector2 position, Vector2 size, Color color)
+        {
+            GameObject go = new("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+            go.transform.SetParent(parent, false);
+            TextMeshProUGUI label = go.GetComponent<TextMeshProUGUI>();
+            if (font != null)
+                label.font = font;
+            label.text = text;
+            label.fontSize = fontSize;
+            label.fontStyle = FontStyles.Bold;
+            label.alignment = TextAlignmentOptions.Center;
+            label.color = color;
+            label.raycastTarget = false;
+            label.enableWordWrapping = false;
+            label.enableAutoSizing = true;
+            label.fontSizeMax = fontSize;
+            label.fontSizeMin = fontSize * 0.5f;
+            RectTransform rect = label.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = size;
+            rect.anchoredPosition = position;
+            return label;
+        }
+
+        private static Button PickerButton(Transform parent, string text, TMP_FontAsset font, float fontSize, Vector2 position, Vector2 size)
+        {
+            RectTransform box = PickerBox(parent, size, position, Color.white, text);
+            Button button = box.gameObject.AddComponent<Button>();
+            button.transition = Selectable.Transition.None;
+            PickerLabel(box, text, font, fontSize, Vector2.zero, size * new Vector2(0.9f, 1f), Color.black);
+            return button;
         }
     }
 }
