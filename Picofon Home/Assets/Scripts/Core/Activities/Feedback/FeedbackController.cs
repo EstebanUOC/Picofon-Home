@@ -78,6 +78,11 @@ namespace Picofon.Activities.Feedback
 
         private void OnContinueButtonClicked()
         {
+            // Punto 50: el audio del feedback se corta en el mismo toque de
+            // Continuar, en todas las mecánicas.
+            AudioManager.Instance?.StopVoice();
+            AudioManager.Instance?.StopUI();
+
             _taskCompletion.TrySetResult(true);
 
             gameObject.SetActive(false);

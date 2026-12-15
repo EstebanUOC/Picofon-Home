@@ -460,7 +460,7 @@ namespace Picofon.Activities.CrossRiver
 
             await UniTask.WaitForSeconds(0.5f);
 
-            await _modalGame.ShowSummary();
+            await Picofon.Activities.Feedback.LevelCelebration.Show(_counter.Score);
 
             HideUI();
 

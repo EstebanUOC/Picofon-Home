@@ -15,6 +15,8 @@ namespace Picofon.Components
 
         private int _score;
 
+        public int Score => _score;
+
         private readonly char[] scoreChars = new char[3];
 
         public void Start()

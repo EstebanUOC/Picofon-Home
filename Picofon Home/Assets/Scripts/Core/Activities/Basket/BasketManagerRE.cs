@@ -482,7 +482,7 @@ namespace Picofon.Activities.Basket
 
         private async UniTaskVoid EndActivity()
         {
-            await _modalGame.ShowSummary();
+            await Picofon.Activities.Feedback.LevelCelebration.Show(_counter.Score);
 
             _fade.Load();
 

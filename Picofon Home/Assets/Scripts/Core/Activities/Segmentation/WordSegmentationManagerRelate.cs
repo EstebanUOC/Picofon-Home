@@ -583,8 +583,9 @@ namespace Picofon.Activities.Segmentation
             // Pausa entre el audio de la imagen y la instrucción.
             await UniTask.WaitForSeconds(InstructionDelaySeconds);
 
-            // Si el niño ya respondió (o cambió la ronda), no se reproduce.
-            if (answerCount != _answerCount)
+            // Si el niño ya respondió, cambió la ronda o salió del nivel, no se
+            // reproduce (punto 50: la instrucción vieja sonaba tras Continuar).
+            if (answerCount != _answerCount || !_interactable || this == null)
             {
                 return;
             }
@@ -681,6 +682,8 @@ namespace Picofon.Activities.Segmentation
 
         private async UniTaskVoid EndActivity()
         {
+            await LevelCelebration.Show(_counter.Score);
+
             _fade.Load();
 
             LevelDataStore.Instance?.LevelCompleted();
