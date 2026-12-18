@@ -315,6 +315,11 @@ namespace Picofon.Core.MapPath
                 scene = type == ActivityType.Relate ? "Segmentation_R" : "Segmentation";
             }
 
+            if (template.IsCombineSyllables)
+            {
+                scene = "CombineSyllables";
+            }
+
             SceneManager.LoadScene(scene);
         }
 

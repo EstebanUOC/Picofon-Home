@@ -1,6 +1,7 @@
 namespace Picofon.Activities.Basket
 {
     using Cysharp.Threading.Tasks;
+    using Picofon.Utils;
     using UnityEngine;
 
     public class AudioManager : MonoBehaviour
@@ -44,6 +45,16 @@ namespace Picofon.Activities.Basket
             _audioLoader ??= new AudioLoader();
 
             await _audioLoader.LoadAudios(audioPaths, labels);
+        }
+
+        /// <summary>Combinar sílabas: carga solo los audios de las palabras.</summary>
+        public async UniTask LoadWordAudios(string[] words, LanguageID language)
+        {
+            _silenced = false;
+
+            _audioLoader ??= new AudioLoader();
+
+            await _audioLoader.LoadWordAudios(words, language);
         }
 
         /// <summary>

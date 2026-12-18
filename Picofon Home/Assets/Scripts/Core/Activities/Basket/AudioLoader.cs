@@ -279,6 +279,55 @@ namespace Picofon.Activities.Basket
         }
 
         /// <summary>
+        /// Combinar sílabas: solo los audios de las palabras, sin intro ni
+        /// feedback por Addressables (la instrucción va en Resources). Una
+        /// palabra sin grabación deja su hueco vacío y GetAudio devuelve null.
+        /// </summary>
+        public async UniTask LoadWordAudios(string[] words, LanguageID language)
+        {
+            _audioHandles = new AsyncOperationHandle<AudioClip>[words.Length];
+
+            string prefix = language switch
+            {
+                LanguageID.Catalan => "CA-",
+                LanguageID.Spanish => "SP-",
+                _ => string.Empty,
+            };
+
+            for (int i = 0; i < words.Length; i++)
+            {
+                if (string.IsNullOrEmpty(words[i]))
+                    continue;
+
+                IResourceLocation location = await FindWordAudio(words[i], prefix);
+
+                if (location == null)
+                {
+                    PerformanceLog.LogError($"No audio found for word: {prefix}{words[i]}");
+                    continue;
+                }
+
+                AsyncOperationHandle<AudioClip> handle = Addressables.LoadAssetAsync<AudioClip>(
+                    location
+                );
+
+                await handle.Task.AsUniTask();
+
+                if (handle.Status != AsyncOperationStatus.Succeeded)
+                {
+                    Addressables.Release(handle);
+                    PerformanceLog.LogError($"Failed to load audio at path: {location.PrimaryKey}");
+                    continue;
+                }
+
+                AudioClip audio = handle.Result;
+                audio.LoadAudioData();
+                await LoadAudio(audio);
+                _audioHandles[i] = handle;
+            }
+        }
+
+        /// <summary>
         /// Busca la grabación de una palabra. Los audios no siguen un único
         /// criterio de nombre: unos van sin acentos (CA-cafe), otros con ellos
         /// (SP-camión, CA-forçut) y algunos tienen dos tomas (CA-xai1, CA-xai2).

@@ -1,0 +1,749 @@
+namespace Picofon.Activities.CombineSyllables
+{
+    using System;
+    using Cysharp.Threading.Tasks;
+    using Picofon.Activities.Basket;
+    using Picofon.Activities.Basket.DTOs.Responses;
+    using Picofon.Activities.Basket.Services;
+    using Picofon.Activities.Feedback;
+    using Picofon.Components;
+    using Picofon.Core.Auth;
+    using Picofon.Core.MapPath;
+    using Picofon.Core.Network;
+    using Picofon.Core.Session.Models;
+    using Picofon.Utils;
+    using PrimeTween;
+    using TMPro;
+    using UnityEngine;
+    using UnityEngine.SceneManagement;
+
+    /// <summary>
+    /// Combinar sílabas · Juzgar (skill 5, CS judge, punto 56).
+    ///
+    /// Arriba, dos cartas con las partes (pi + rata); abajo, dos opciones
+    /// (pirata y una palabra que comparte sílaba). El niño toca la opción que
+    /// se forma al juntar las partes. Tocar una parte la vuelve a decir.
+    ///
+    /// La escena es una copia de Segmentation: reutiliza menú, contador, barra
+    /// de progreso, fundido y feedback. Las cuatro cartas se crean al empezar
+    /// clonando la carta (Papirus) de la escena; la posición y el tamaño se
+    /// ajustan desde el Inspector.
+    ///
+    /// Datos: GET /questions/{plan}/{niño} (backend 2.5.13). Resultado: POST
+    /// /therapy-task-result/bulk con 2 MAIN + 1 CORRECT_OPTION + 1 DISTRACTOR
+    /// y la opción tocada marcada como seleccionada.
+    /// </summary>
+    public class CombineSyllablesManager : MonoBehaviour
+    {
+        // Pausa entre los audios de la presentación de cada ronda.
+        private const float AudioGapSeconds = 0.6f;
+
+        #region References
+
+        [Header("Carta plantilla de la escena (Papirus)")]
+        [SerializeField]
+        private Transform _papirusTransform;
+
+        [Header("Objetos de Segmentation que aquí no se usan")]
+        [SerializeField]
+        private Transform _buttonsTransform;
+
+        [SerializeField]
+        private Transform _handsTransform;
+
+        [Space]
+        [SerializeField]
+        private GameMenu _gameMenu;
+
+        [SerializeField]
+        private Fade _fade;
+
+        [SerializeField]
+        private ProgressBar _progressBar;
+
+        [SerializeField]
+        private Counter _counter;
+
+        [SerializeField]
+        private FeedbackController _feedbackController;
+
+        [Space]
+        [SerializeField]
+        private RectTransform _progressBarTransform;
+
+        [SerializeField]
+        private RectTransform _counterTransform;
+
+        [SerializeField]
+        private RectTransform _menuTransform;
+
+        [Header("Disposición (unidades de mundo, cámara ortográfica de tamaño 5)")]
+        [SerializeField]
+        private Vector2 _partsCenter = new(0.6f, 2.2f);
+
+        [SerializeField]
+        private float _partsSpacing = 5.2f;
+
+        [SerializeField]
+        private float _partsScale = 0.62f;
+
+        [SerializeField]
+        private Vector2 _optionsCenter = new(0.6f, -2.35f);
+
+        [SerializeField]
+        private float _optionsSpacing = 6.4f;
+
+        [SerializeField]
+        private float _optionsScale = 0.72f;
+
+        [SerializeField]
+        private Color _correctTint = new(0.55f, 1f, 0.55f, 1f);
+
+        [SerializeField]
+        private Color _wrongTint = new(1f, 0.55f, 0.55f, 1f);
+
+        #endregion
+
+        private sealed class Card
+        {
+            public Transform Root;
+            public SpriteRenderer Frame;
+            public SpriteRenderer Image;
+            public SimplePhysicalButton Button;
+            public TMP_Text Label;
+            public Transform LabelTransform;
+            public Vector3 BaseScale;
+        }
+
+        private readonly Card[] _parts = new Card[2];
+        private readonly Card[] _options = new Card[2];
+
+        private SessionManager _sessionManager;
+
+        private CombineSyllablesActivity[] _activities;
+        private int _currentIndex;
+
+        private bool _taskCompleted;
+        private bool _interactable;
+        private bool _clueVisible;
+
+        // Sube con cada ronda y cada respuesta: un audio pendiente de una
+        // ronda anterior no suena.
+        private int _roundToken;
+
+        private AudioClip _intro;
+
+        private float _defaultCounterX;
+        private float _defaultProgressBarValue;
+        private float _defaultMenuX;
+
+        private CombineSyllablesActivity Current => _activities[_currentIndex];
+
+        public void Awake()
+        {
+            _sessionManager = GetComponent<SessionManager>();
+
+            if (_sessionManager == null)
+            {
+                _sessionManager = gameObject.AddComponent<SessionManager>();
+            }
+
+            _gameMenu.OnMenuOptionSelected += HandleMenuOptionSelected;
+
+            if (_buttonsTransform != null)
+                _buttonsTransform.gameObject.SetActive(false);
+
+            if (_handsTransform != null)
+                _handsTransform.gameObject.SetActive(false);
+
+            BuildCards();
+        }
+
+        public void OnDestroy()
+        {
+            AudioManager.Instance?.UnloadAudios();
+        }
+
+        public async void Start()
+        {
+            SceneOrientationHelper.LockToLandscape();
+
+            LanguageID language = LevelPayload.Language;
+            ActivityRequestParams @params = LevelPayload.Params;
+
+            _taskCompleted = LevelPayload.TaskCompleted;
+
+            _feedbackController.Init(LevelPayload.Skill);
+
+            await LoadActivities(@params, language);
+        }
+
+        #region Cartas
+
+        private void BuildCards()
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                _parts[i] = CloneCard($"Part {i + 1}");
+                _options[i] = CloneCard($"Option {i + 1}");
+
+                int index = i;
+                _parts[i].Button.OnClick += () => HandlePartTapped(index);
+                _options[i].Button.OnClick += () => HandleOptionTapped(index);
+            }
+
+            // La plantilla solo sirve para clonar.
+            _papirusTransform.gameObject.SetActive(false);
+
+            LayoutCards();
+        }
+
+        private Card CloneCard(string name)
+        {
+            Transform root = Instantiate(_papirusTransform, _papirusTransform.parent);
+            root.name = name;
+
+            SimplePhysicalButton button = root.GetComponentInChildren<SimplePhysicalButton>(true);
+            SpriteRenderer frame = button.GetComponent<SpriteRenderer>();
+
+            SpriteRenderer image = null;
+
+            foreach (SpriteRenderer sr in button.GetComponentsInChildren<SpriteRenderer>(true))
+            {
+                if (sr != frame)
+                {
+                    image = sr;
+                    break;
+                }
+            }
+
+            TMP_Text label = root.GetComponentInChildren<TMP_Text>(true);
+            Transform labelTransform = root.Find("Label");
+
+            if (labelTransform != null)
+            {
+                labelTransform.localScale = Vector3.zero;
+            }
+
+            return new Card
+            {
+                Root = root,
+                Frame = frame,
+                Image = image,
+                Button = button,
+                Label = label,
+                LabelTransform = labelTransform,
+            };
+        }
+
+        private void LayoutCards()
+        {
+            float half = _partsSpacing / 2f;
+            PlaceCard(_parts[0], new Vector3(_partsCenter.x - half, _partsCenter.y, 0), _partsScale);
+            PlaceCard(_parts[1], new Vector3(_partsCenter.x + half, _partsCenter.y, 0), _partsScale);
+
+            half = _optionsSpacing / 2f;
+            PlaceCard(_options[0], new Vector3(_optionsCenter.x - half, _optionsCenter.y, 0), _optionsScale);
+            PlaceCard(_options[1], new Vector3(_optionsCenter.x + half, _optionsCenter.y, 0), _optionsScale);
+        }
+
+        private static void PlaceCard(Card card, Vector3 position, float scale)
+        {
+            card.Root.localPosition = position;
+            card.BaseScale = Vector3.one * scale;
+            card.Root.localScale = card.BaseScale;
+        }
+
+        private void FillCard(Card card, CombineSyllablesWord word)
+        {
+            card.Image.sprite = LoadSprite(word.Path);
+            card.Frame.color = Color.white;
+
+            if (card.Label != null)
+            {
+                card.Label.text = word.Word;
+            }
+
+            card.Root.gameObject.SetActive(true);
+        }
+
+        private void SetCardsInteractable(bool value)
+        {
+            foreach (Card card in _parts)
+                card.Button.Interactable = value;
+
+            foreach (Card card in _options)
+                card.Button.Interactable = value;
+        }
+
+        private void ShowLabels(bool visible)
+        {
+            float target = visible ? 1f : 0f;
+
+            foreach (Card card in _parts)
+                ScaleLabel(card, target);
+
+            foreach (Card card in _options)
+                ScaleLabel(card, target);
+        }
+
+        private static void ScaleLabel(Card card, float target)
+        {
+            if (card.LabelTransform == null)
+                return;
+
+            Tween.Scale(
+                target: card.LabelTransform,
+                endValue: Vector3.one * target,
+                duration: 0.4f,
+                ease: Ease.OutCubic
+            );
+        }
+
+        private static void Pulse(Card card)
+        {
+            Tween.PunchScale(
+                target: card.Root,
+                strength: Vector3.one * 0.08f,
+                duration: 0.35f
+            );
+        }
+
+        #endregion
+
+        #region Carga
+
+        private async UniTask LoadActivities(ActivityRequestParams @params, LanguageID language)
+        {
+            await UniTask.WaitForEndOfFrame(this);
+
+            _fade.FirstLoad();
+
+            PositionUI();
+
+            ApiResult<CombineSyllablesData> result =
+                await new BasketService().GetActivities<CombineSyllablesData>(@params);
+
+            if (!result.Success)
+            {
+                PerformanceLog.LogError($"[CombineSyllables] Error loading activities: {result.Message}");
+
+                await LevelSkipper.SkipAndReturnToMap(LevelIssueStage.LoadActivities, result.Message);
+                return;
+            }
+
+            _activities = result.Data?.Activities;
+
+            if (!IsPlayable(_activities))
+            {
+                PerformanceLog.LogWarning("[CombineSyllables] No playable activities.");
+
+                await LevelSkipper.SkipAndReturnToMap(
+                    LevelIssueStage.NoActivities,
+                    "no activities",
+                    cancelIfNotSkipped: true
+                );
+                return;
+            }
+
+            _currentIndex = 0;
+
+            // 4 audios por actividad: parte 1, parte 2, opción 1, opción 2.
+            await AudioManager.Instance.LoadWordAudios(BuildAudioWords(), language);
+
+            _intro = Resources.Load<AudioClip>(
+                language == LanguageID.Catalan
+                    ? "Audio/CombineSyllables/cs_intro_ca"
+                    : "Audio/CombineSyllables/cs_intro_es"
+            );
+
+            if (!_taskCompleted)
+            {
+                GeneralSessionDTO sessionInfo = new()
+                {
+                    TherapyPlanId = @params.PlanId,
+                    ChildId = @params.ChildId,
+                    Console = "MO",
+                    ConductedById = @params.ConductedById,
+                };
+
+                _sessionManager.InitializeSession(
+                    sessionInfo: sessionInfo,
+                    sessionResults: new TherapySessionDTO[_activities.Length],
+                    completed: _taskCompleted
+                );
+            }
+
+            _progressBar.Initialize(_activities.Length, _taskCompleted);
+
+            _fade.StopAndZoom();
+            AnimateUI().Forget();
+
+            SetupRound();
+
+            await PresentRound(_roundToken, withIntro: true);
+        }
+
+        private static bool IsPlayable(CombineSyllablesActivity[] activities)
+        {
+            if (activities == null || activities.Length == 0)
+                return false;
+
+            foreach (CombineSyllablesActivity activity in activities)
+            {
+                if (activity?.Parts is not { Length: 2 } || activity.Options is not { Length: 2 })
+                    return false;
+            }
+
+            return true;
+        }
+
+        private string[] BuildAudioWords()
+        {
+            string[] words = new string[_activities.Length * 4];
+
+            for (int i = 0; i < _activities.Length; i++)
+            {
+                CombineSyllablesActivity activity = _activities[i];
+                words[i * 4 + 0] = activity.Parts[0].Word;
+                words[i * 4 + 1] = activity.Parts[1].Word;
+                words[i * 4 + 2] = activity.Options[0].Word;
+                words[i * 4 + 3] = activity.Options[1].Word;
+            }
+
+            return words;
+        }
+
+        private AudioClip PartClip(int part) => AudioManager.Instance.GetAudio(_currentIndex * 4 + part);
+
+        private AudioClip OptionClip(int option) =>
+            AudioManager.Instance.GetAudio(_currentIndex * 4 + 2 + option);
+
+        #endregion
+
+        #region Rondas
+
+        private void SetupRound()
+        {
+            _roundToken++;
+
+            // Las partes por order (el backend ya las manda ordenadas).
+            Array.Sort(Current.Parts, (a, b) => a.Order.CompareTo(b.Order));
+
+            FillCard(_parts[0], Current.Parts[0]);
+            FillCard(_parts[1], Current.Parts[1]);
+            FillCard(_options[0], Current.Options[0]);
+            FillCard(_options[1], Current.Options[1]);
+
+            ShowLabels(_clueVisible);
+
+            CombineSyllablesWord correct = CorrectOption();
+
+            // Sin '#': el feedback de Segmentation no separa palabras de 3+ sílabas.
+            string syllables = (correct.SyllabifiedWord ?? correct.Word).Replace("#", " - ");
+
+            ViewContentDTO feedbackContent = new(
+                new[] { LoadSprite(correct.Path) },
+                new[] { syllables },
+                Array.Empty<string>()
+            );
+
+            _feedbackController.SetItemsContent(in feedbackContent, length: 1);
+        }
+
+        /// <summary>
+        /// Instrucción (si hay grabación) y las dos partes: "pi", "rata".
+        /// Las cartas responden desde el principio: si el niño toca antes, se
+        /// corta la presentación.
+        /// </summary>
+        private async UniTask PresentRound(int token, bool withIntro)
+        {
+            SetCardsInteractable(true);
+            _interactable = true;
+            _sessionManager.StartTime();
+
+            if (withIntro && _intro != null)
+            {
+                AudioManager.Instance.PlayVoice(_intro);
+                await AudioManager.Instance.WaitVoiceToEnd();
+                await UniTask.WaitForSeconds(AudioGapSeconds);
+            }
+
+            for (int part = 0; part < 2; part++)
+            {
+                if (token != _roundToken || this == null)
+                    return;
+
+                Pulse(_parts[part]);
+                AudioManager.Instance.PlayUI(PartClip(part));
+                await AudioManager.Instance.WaitUIToEnd();
+                await UniTask.WaitForSeconds(AudioGapSeconds);
+            }
+        }
+
+        private void HandlePartTapped(int part)
+        {
+            if (!_interactable)
+                return;
+
+            Pulse(_parts[part]);
+            AudioManager.Instance.StopVoice();
+            AudioManager.Instance.PlayUI(PartClip(part));
+        }
+
+        private void HandleOptionTapped(int option)
+        {
+            // Un doble toque no cuenta dos respuestas.
+            if (!_interactable)
+                return;
+
+            _interactable = false;
+            SetCardsInteractable(false);
+
+            _roundToken++;
+
+            AudioManager.Instance.StopVoice();
+            AudioManager.Instance.StopUI();
+
+            CombineSyllablesWord chosen = Current.Options[option];
+            bool isCorrect = chosen.IsCorrect;
+
+            RecordAnswer(option, isCorrect);
+
+            _progressBar.SetProgress(_currentIndex + 1, isCorrect);
+            _counter.AddScore(isCorrect);
+
+            ShowRoundResult(option, isCorrect).Forget();
+        }
+
+        private async UniTaskVoid ShowRoundResult(int option, bool isCorrect)
+        {
+            Card chosen = _options[option];
+            chosen.Frame.color = isCorrect ? _correctTint : _wrongTint;
+            Pulse(chosen);
+
+            int correctIndex = Current.Options[0].IsCorrect ? 0 : 1;
+
+            if (!isCorrect)
+            {
+                _options[correctIndex].Frame.color = _correctTint;
+            }
+
+            // Se dice la palabra que se forma (pirata), aciertes o no.
+            AudioManager.Instance.PlayUI(OptionClip(correctIndex));
+            await AudioManager.Instance.WaitUIToEnd();
+
+            await UniTask.WaitForSeconds(0.8f);
+
+            await _feedbackController.ShowSegmentation(
+                isCorrect ? FeedbackType.Positive : FeedbackType.Neutral
+            );
+
+            AudioManager.Instance.StopVoice();
+            AudioManager.Instance.StopUI();
+
+            if (_currentIndex < _activities.Length - 1)
+            {
+                _currentIndex++;
+                SetupRound();
+                PresentRound(_roundToken, withIntro: false).Forget();
+            }
+            else
+            {
+                PerformanceLog.Log("[CombineSyllables] All activities completed.");
+
+                HideUI();
+
+                EndActivity().Forget();
+            }
+        }
+
+        private CombineSyllablesWord CorrectOption() =>
+            Current.Options[0].IsCorrect ? Current.Options[0] : Current.Options[1];
+
+        private void RecordAnswer(int selectedOption, bool isCorrect)
+        {
+            CombineSyllablesActivity activity = Current;
+
+            PresentedWordDTO[] presentedWords = new PresentedWordDTO[4];
+
+            for (int i = 0; i < 2; i++)
+            {
+                presentedWords[i] = new PresentedWordDTO
+                {
+                    WordSegmentId = activity.Parts[i].Id,
+                    WordRole = WordRole.Main,
+                    DisplayOrder = i + 1,
+                };
+            }
+
+            for (int i = 0; i < 2; i++)
+            {
+                CombineSyllablesWord option = activity.Options[i];
+
+                presentedWords[2 + i] = new PresentedWordDTO
+                {
+                    WordSegmentId = option.Id,
+                    WordRole = option.IsCorrect ? WordRole.CorrectOption : WordRole.Distractor,
+                    DisplayOrder = 3 + i,
+                    IsSelected = i == selectedOption,
+                };
+            }
+
+            TaskInfo taskInfo = new()
+            {
+                IsCorrect = isCorrect,
+                TaskIndex = _currentIndex,
+                PresentedWords = presentedWords,
+                SelectedButton = null,
+            };
+
+            _sessionManager.RecordActivityResult(in taskInfo);
+        }
+
+        private async UniTaskVoid EndActivity()
+        {
+            await LevelCelebration.Show(_counter.Score);
+
+            _fade.Load();
+
+            LevelDataStore.Instance?.LevelCompleted();
+
+            await _sessionManager.EndSession();
+
+            if (LevelPayload.IsFinalLevel)
+            {
+                MapPathPayload.NextAction = NextAction.CalculateLR;
+            }
+            else
+            {
+                await UniTask.WaitForSeconds(1f);
+            }
+
+            await LoadScene("MapPathScene");
+        }
+
+        #endregion
+
+        #region UI común (menú, contador, barra)
+
+        private void HandleMenuOptionSelected(GameMenuEvent menuEvent)
+        {
+            switch (menuEvent)
+            {
+                case GameMenuEvent.Exit:
+                    _roundToken++;
+                    AudioManager.Instance.Silence();
+                    LoadScene("MapPathScene").Forget();
+                    break;
+
+                case GameMenuEvent.Clue:
+                    _clueVisible = !_clueVisible;
+                    ShowLabels(_clueVisible);
+                    break;
+
+                case GameMenuEvent.Replay:
+                    if (_interactable)
+                    {
+                        AudioManager.Instance.StopVoice();
+                        AudioManager.Instance.StopUI();
+                        _roundToken++;
+                        PresentRound(_roundToken, withIntro: true).Forget();
+                    }
+                    break;
+            }
+        }
+
+        private void PositionUI()
+        {
+            _defaultMenuX = _menuTransform.anchoredPosition.x;
+            _defaultCounterX = _counterTransform.anchoredPosition.x;
+
+            _counterTransform.anchoredPosition = new Vector2(400, _counterTransform.anchoredPosition.y);
+
+            if (_progressBarTransform.rotation.z == 0)
+            {
+                _defaultProgressBarValue = _progressBarTransform.anchoredPosition.y;
+                _progressBarTransform.anchoredPosition = new Vector2(
+                    _progressBarTransform.anchoredPosition.x,
+                    700
+                );
+            }
+            else
+            {
+                _defaultProgressBarValue = _progressBarTransform.anchoredPosition.x;
+                _progressBarTransform.anchoredPosition = new Vector2(
+                    -100,
+                    _progressBarTransform.anchoredPosition.y
+                );
+            }
+        }
+
+        private async UniTaskVoid AnimateUI()
+        {
+            await UniTask.WaitForSeconds(1f);
+
+            _ = Tween.UIAnchoredPositionX(_menuTransform, _defaultMenuX, 0.5f, Ease.OutCubic);
+            _ = Tween.UIAnchoredPositionX(_counterTransform, _defaultCounterX, 0.5f, Ease.OutCubic);
+
+            if (_progressBarTransform.rotation.z == 0)
+            {
+                _ = Tween.UIAnchoredPositionY(
+                    _progressBarTransform,
+                    _defaultProgressBarValue,
+                    0.5f,
+                    Ease.OutCubic
+                );
+            }
+            else
+            {
+                _ = Tween.UIAnchoredPositionX(
+                    _progressBarTransform,
+                    _defaultProgressBarValue,
+                    0.5f,
+                    Ease.OutCubic
+                );
+            }
+        }
+
+        private void HideUI()
+        {
+            _ = Tween.UIAnchoredPositionX(_menuTransform, -200, 0.5f, Ease.OutCubic);
+            _ = Tween.UIAnchoredPositionX(_counterTransform, 400, 0.5f, Ease.OutCubic);
+
+            if (_progressBarTransform.rotation.z == 0)
+            {
+                _ = Tween.UIAnchoredPositionY(_progressBarTransform, 700, 0.5f, Ease.OutCubic);
+            }
+            else
+            {
+                _ = Tween.UIAnchoredPositionX(_progressBarTransform, -100, 0.5f, Ease.OutCubic);
+            }
+        }
+
+        private async UniTask LoadScene(string sceneName)
+        {
+            AsyncOperation loadOperation = SceneManager.LoadSceneAsync(sceneName);
+            loadOperation.allowSceneActivation = false;
+
+            await UniTask.WaitUntil(() => loadOperation.progress >= 0.9f);
+
+            _ = _fade.Stop(
+                target: loadOperation,
+                onComplete: target => target.allowSceneActivation = true
+            );
+        }
+
+        private static Sprite LoadSprite(string path)
+        {
+            if (string.IsNullOrEmpty(path))
+                return null;
+
+            string file = System.IO.Path.GetFileNameWithoutExtension(path);
+
+            return Resources.Load<Sprite>($"Images/ImgButtons/{file}");
+        }
+
+        #endregion
+    }
+}
