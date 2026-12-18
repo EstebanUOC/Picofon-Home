@@ -81,22 +81,22 @@ namespace Picofon.Activities.CombineSyllables
 
         [Header("Disposición (unidades de mundo, cámara ortográfica de tamaño 5)")]
         [SerializeField]
-        private Vector2 _partsCenter = new(0.6f, 2.2f);
+        private Vector2 _partsCenter = new(0.6f, 2.0f);
 
         [SerializeField]
-        private float _partsSpacing = 5.2f;
+        private float _partsSpacing = 4.6f;
 
         [SerializeField]
-        private float _partsScale = 0.62f;
+        private float _partsScale = 0.42f;
 
         [SerializeField]
-        private Vector2 _optionsCenter = new(0.6f, -2.35f);
+        private Vector2 _optionsCenter = new(0.6f, -2.3f);
 
         [SerializeField]
-        private float _optionsSpacing = 6.4f;
+        private float _optionsSpacing = 5.4f;
 
         [SerializeField]
-        private float _optionsScale = 0.72f;
+        private float _optionsScale = 0.5f;
 
         [SerializeField]
         private Color _correctTint = new(0.55f, 1f, 0.55f, 1f);
@@ -269,6 +269,21 @@ namespace Picofon.Activities.CombineSyllables
             };
         }
 
+#if UNITY_EDITOR
+        // En Play, al cambiar la disposición en el Inspector se recolocan las
+        // cartas al momento.
+        public void OnValidate()
+        {
+            if (Application.isPlaying && _parts[0] != null)
+            {
+                LayoutCards();
+            }
+        }
+#endif
+
+        // Los valores son para 16:9. En pantallas más estrechas (iPad 4:3) la
+        // cámara y la interfaz se alejan solas (ActivityCameraFit), como en
+        // Segmentation.
         private void LayoutCards()
         {
             float half = _partsSpacing / 2f;

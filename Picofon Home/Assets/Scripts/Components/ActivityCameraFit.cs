@@ -42,6 +42,8 @@ namespace Picofon.Components
                 "BasketScene_J" or "BasketScene_R" or "BasketScene_S" => (1.6f, false),
                 "CrossRiverScene_J" => (1.6f, false),
                 "Segmentation" or "Segmentation_R" => (16f / 9f, true),
+                // Combinar sílabas: con 16:9 en el iPad se alejaba demasiado.
+                "CombineSyllables" => (1.5f, true),
                 "LudicScene" => (2.05f, true),
                 _ => (0f, false),
             };
