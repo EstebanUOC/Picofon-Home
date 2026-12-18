@@ -600,25 +600,20 @@ namespace Picofon.Activities.CombineSyllables
                 _options[correctIndex].Frame.color = _correctTint;
             }
 
-            // "Molt bé! Sí, formem la paraula…" o "Fixa't bé! Ajuntant-les
-            // formem la paraula…" y después la palabra (pirata).
-            AudioClip feedbackVoice = isCorrect ? _positiveClip : _negativeClip;
+            await UniTask.WaitForSeconds(0.6f);
 
-            if (feedbackVoice != null)
-            {
-                AudioManager.Instance.PlayVoice(feedbackVoice);
-                await AudioManager.Instance.WaitVoiceToEnd();
-            }
-
-            AudioManager.Instance.PlayUI(OptionClip(correctIndex));
-            await AudioManager.Instance.WaitUIToEnd();
-
-            await UniTask.WaitForSeconds(0.8f);
+            // El panel de feedback (positivo o neutral) sale ya, y mientras se
+            // ve suena P "Molt bé! Sí, formem la paraula…" o N "Fixa't bé!
+            // Ajuntant-les formem la paraula…" seguido de la palabra (pirata).
+            // Continuar corta el audio.
+            PlayFeedbackVoice(isCorrect, correctIndex, ++_roundToken).Forget();
 
             await _feedbackController.ShowSegmentation(
                 isCorrect ? FeedbackType.Positive : FeedbackType.Neutral
             );
 
+            // Continuar: no sigue sonando nada del feedback.
+            _roundToken++;
             AudioManager.Instance.StopVoice();
             AudioManager.Instance.StopUI();
 
@@ -636,6 +631,28 @@ namespace Picofon.Activities.CombineSyllables
 
                 EndActivity().Forget();
             }
+        }
+
+        private async UniTaskVoid PlayFeedbackVoice(bool isCorrect, int correctIndex, int token)
+        {
+            // Que el panel termine de aparecer.
+            await UniTask.WaitForSeconds(0.3f);
+
+            AudioClip voice = isCorrect ? _positiveClip : _negativeClip;
+
+            if (voice != null)
+            {
+                if (token != _roundToken || this == null)
+                    return;
+
+                AudioManager.Instance.PlayVoice(voice);
+                await AudioManager.Instance.WaitVoiceToEnd();
+            }
+
+            if (token != _roundToken || this == null)
+                return;
+
+            AudioManager.Instance.PlayUI(OptionClip(correctIndex));
         }
 
         private CombineSyllablesWord CorrectOption() =>
