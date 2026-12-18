@@ -104,6 +104,16 @@ namespace Picofon.Activities.CombineSyllables
         [SerializeField]
         private Color _wrongTint = new(1f, 0.55f, 0.55f, 1f);
 
+        [Header("Solo en el Editor: probar la escena con Play sin pasar por el mapa")]
+        [SerializeField]
+        private int _editorPlanId;
+
+        [SerializeField]
+        private string _editorChildId;
+
+        [SerializeField]
+        private LanguageID _editorLanguage = LanguageID.Spanish;
+
         #endregion
 
         private sealed class Card
@@ -182,6 +192,19 @@ namespace Picofon.Activities.CombineSyllables
             ActivityRequestParams @params = LevelPayload.Params;
 
             _taskCompleted = LevelPayload.TaskCompleted;
+
+#if UNITY_EDITOR
+            // Escena abierta directamente en el Editor: usa el plan del Inspector.
+            if (@params.ChildId is null && _editorPlanId > 0 && !string.IsNullOrEmpty(_editorChildId))
+            {
+                @params = new ActivityRequestParams { PlanId = _editorPlanId, ChildId = _editorChildId };
+                language = _editorLanguage;
+                _taskCompleted = true; // no guarda resultados de prueba
+                PerformanceLog.LogWarning(
+                    $"[CombineSyllables] Editor: plan {_editorPlanId}, niño {_editorChildId}, {language}."
+                );
+            }
+#endif
 
             _feedbackController.Init(LevelPayload.Skill);
 
