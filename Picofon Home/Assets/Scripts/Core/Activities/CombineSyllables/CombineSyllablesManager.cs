@@ -29,6 +29,8 @@ namespace Picofon.Activities.CombineSyllables
     /// clonando la carta (Papirus) de la escena; la posición y el tamaño se
     /// ajustan desde el Inspector.
     ///
+    /// Instrucción y feedback hablados: Resources/Audio/CombineSyllables.
+    ///
     /// Datos: GET /questions/{plan}/{niño} (backend 2.5.13). Resultado: POST
     /// /therapy-task-result/bulk con 2 MAIN + 1 CORRECT_OPTION + 1 DISTRACTOR
     /// y la opción tocada marcada como seleccionada.
@@ -131,7 +133,15 @@ namespace Picofon.Activities.CombineSyllables
         // ronda anterior no suena.
         private int _roundToken;
 
-        private AudioClip _intro;
+        // Locuciones de la escena (Resources/Audio/CombineSyllables, CA- o SP-):
+        // I1 "Mira els dibuixos. Què són?", I2 "Si ajuntem les dues paraules,
+        // quina paraula formem? Toca-la.", P "Molt bé! Sí, formem la paraula…",
+        // N "Fixa't bé! Ajuntant-les formem la paraula…". Si falta alguna, la
+        // escena sigue sin ella.
+        private AudioClip _lookClip;
+        private AudioClip _questionClip;
+        private AudioClip _positiveClip;
+        private AudioClip _negativeClip;
 
         private float _defaultCounterX;
         private float _defaultProgressBarValue;
@@ -351,11 +361,11 @@ namespace Picofon.Activities.CombineSyllables
             // 4 audios por actividad: parte 1, parte 2, opción 1, opción 2.
             await AudioManager.Instance.LoadWordAudios(BuildAudioWords(), language);
 
-            _intro = Resources.Load<AudioClip>(
-                language == LanguageID.Catalan
-                    ? "Audio/CombineSyllables/cs_intro_ca"
-                    : "Audio/CombineSyllables/cs_intro_es"
-            );
+            string voicePrefix = language == LanguageID.Catalan ? "CA" : "SP";
+            _lookClip = LoadVoice(voicePrefix, "I1");
+            _questionClip = LoadVoice(voicePrefix, "I2");
+            _positiveClip = LoadVoice(voicePrefix, "P");
+            _negativeClip = LoadVoice(voicePrefix, "N");
 
             if (!_taskCompleted)
             {
@@ -452,7 +462,9 @@ namespace Picofon.Activities.CombineSyllables
         }
 
         /// <summary>
-        /// Instrucción (si hay grabación) y las dos partes: "pi", "rata".
+        /// Presentación de la ronda: (I1 "Mira els dibuixos. Què són?", solo en
+        /// la primera ronda y al repetir) → "pi" → "rata" → I2 "Si ajuntem les
+        /// dues paraules, quina paraula formem? Toca-la.".
         /// Las cartas responden desde el principio: si el niño toca antes, se
         /// corta la presentación.
         /// </summary>
@@ -462,12 +474,8 @@ namespace Picofon.Activities.CombineSyllables
             _interactable = true;
             _sessionManager.StartTime();
 
-            if (withIntro && _intro != null)
-            {
-                AudioManager.Instance.PlayVoice(_intro);
-                await AudioManager.Instance.WaitVoiceToEnd();
-                await UniTask.WaitForSeconds(AudioGapSeconds);
-            }
+            if (withIntro && !await PlayVoiceStep(_lookClip, token))
+                return;
 
             for (int part = 0; part < 2; part++)
             {
@@ -479,7 +487,32 @@ namespace Picofon.Activities.CombineSyllables
                 await AudioManager.Instance.WaitUIToEnd();
                 await UniTask.WaitForSeconds(AudioGapSeconds);
             }
+
+            await PlayVoiceStep(_questionClip, token);
         }
+
+        /// <summary>Dice una locución si existe; false si la ronda cambió.</summary>
+        private async UniTask<bool> PlayVoiceStep(AudioClip clip, int token)
+        {
+            if (token != _roundToken || this == null)
+                return false;
+
+            if (clip == null)
+                return true;
+
+            AudioManager.Instance.PlayVoice(clip);
+            await AudioManager.Instance.WaitVoiceToEnd();
+
+            if (token != _roundToken || this == null)
+                return false;
+
+            await UniTask.WaitForSeconds(AudioGapSeconds);
+
+            return token == _roundToken && this != null;
+        }
+
+        private static AudioClip LoadVoice(string prefix, string id) =>
+            Resources.Load<AudioClip>($"Audio/CombineSyllables/{prefix}-MO-SY-CS-J-GE-T-{id}");
 
         private void HandlePartTapped(int part)
         {
@@ -529,7 +562,16 @@ namespace Picofon.Activities.CombineSyllables
                 _options[correctIndex].Frame.color = _correctTint;
             }
 
-            // Se dice la palabra que se forma (pirata), aciertes o no.
+            // "Molt bé! Sí, formem la paraula…" o "Fixa't bé! Ajuntant-les
+            // formem la paraula…" y después la palabra (pirata).
+            AudioClip feedbackVoice = isCorrect ? _positiveClip : _negativeClip;
+
+            if (feedbackVoice != null)
+            {
+                AudioManager.Instance.PlayVoice(feedbackVoice);
+                await AudioManager.Instance.WaitVoiceToEnd();
+            }
+
             AudioManager.Instance.PlayUI(OptionClip(correctIndex));
             await AudioManager.Instance.WaitUIToEnd();
 
