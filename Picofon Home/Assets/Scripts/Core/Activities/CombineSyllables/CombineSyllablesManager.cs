@@ -484,19 +484,6 @@ namespace Picofon.Activities.CombineSyllables
             FillCard(_options[1], Current.Options[1]);
 
             ShowLabels(_clueVisible);
-
-            CombineSyllablesWord correct = CorrectOption();
-
-            // Sin '#': el feedback de Segmentation no separa palabras de 3+ sílabas.
-            string syllables = (correct.SyllabifiedWord ?? correct.Word).Replace("#", " - ");
-
-            ViewContentDTO feedbackContent = new(
-                new[] { LoadSprite(correct.Path) },
-                new[] { syllables },
-                Array.Empty<string>()
-            );
-
-            _feedbackController.SetItemsContent(in feedbackContent, length: 1);
         }
 
         /// <summary>
@@ -600,6 +587,18 @@ namespace Picofon.Activities.CombineSyllables
                 _options[correctIndex].Frame.color = _correctTint;
             }
 
+            // El panel muestra la palabra que eligió el niño (imagen y texto
+            // entero, sin separar en sílabas: "mamà").
+            CombineSyllablesWord selected = Current.Options[option];
+
+            ViewContentDTO feedbackContent = new(
+                new[] { LoadSprite(selected.Path) },
+                new[] { selected.Word },
+                Array.Empty<string>()
+            );
+
+            _feedbackController.SetItemsContent(in feedbackContent, length: 1);
+
             await UniTask.WaitForSeconds(0.6f);
 
             // El panel de feedback (positivo o neutral) sale ya, y mientras se
@@ -654,9 +653,6 @@ namespace Picofon.Activities.CombineSyllables
 
             AudioManager.Instance.PlayUI(OptionClip(correctIndex));
         }
-
-        private CombineSyllablesWord CorrectOption() =>
-            Current.Options[0].IsCorrect ? Current.Options[0] : Current.Options[1];
 
         private void RecordAnswer(int selectedOption, bool isCorrect)
         {
