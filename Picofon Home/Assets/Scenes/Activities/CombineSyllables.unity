@@ -2257,14 +2257,17 @@ MonoBehaviour:
   _progressBarTransform: {fileID: 14204887}
   _counterTransform: {fileID: 1156766044}
   _menuTransform: {fileID: 119614277}
-  _partsCenter: {x: 0.6, y: 2.2}
-  _partsSpacing: 5.2
-  _partsScale: 0.62
-  _optionsCenter: {x: 0.6, y: -2.35}
-  _optionsSpacing: 6.4
-  _optionsScale: 0.72
+  _partsCenter: {x: 0.6, y: 2}
+  _partsSpacing: 4.6
+  _partsScale: 0.42
+  _optionsCenter: {x: 0.6, y: -2.3}
+  _optionsSpacing: 5.4
+  _optionsScale: 0.5
   _correctTint: {r: 0.55, g: 1, b: 0.55, a: 1}
   _wrongTint: {r: 1, g: 0.55, b: 0.55, a: 1}
+  _editorPlanId: 0
+  _editorChildId: 
+  _editorLanguage: 2
 --- !u!1 &789961248
 GameObject:
   m_ObjectHideFlags: 0
@@ -3018,12 +3021,12 @@ MonoBehaviour:
   m_margin: {x: 0, y: 0, z: 0, w: 0}
   m_isUsingLegacyAnimationComponent: 0
   m_isVolumetricText: 0
-  m_hasFontAssetChanged: 0
-  m_renderer: {fileID: 1021807294}
-  m_maskType: 0
   _SortingLayer: 0
   _SortingLayerID: 0
   _SortingOrder: 0
+  m_hasFontAssetChanged: 0
+  m_renderer: {fileID: 1021807294}
+  m_maskType: 0
 --- !u!23 &1021807294
 MeshRenderer:
   m_ObjectHideFlags: 0
