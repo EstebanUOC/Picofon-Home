@@ -589,15 +589,7 @@ namespace Picofon.Activities.CombineSyllables
 
             // El panel muestra la palabra que eligió el niño (imagen y texto
             // entero, sin separar en sílabas: "mamà").
-            CombineSyllablesWord selected = Current.Options[option];
-
-            ViewContentDTO feedbackContent = new(
-                new[] { LoadSprite(selected.Path) },
-                new[] { selected.Word },
-                Array.Empty<string>()
-            );
-
-            _feedbackController.SetItemsContent(in feedbackContent, length: 1);
+            SetFeedbackContent(Current.Options[option]);
 
             await UniTask.WaitForSeconds(0.6f);
 
@@ -630,6 +622,18 @@ namespace Picofon.Activities.CombineSyllables
 
                 EndActivity().Forget();
             }
+        }
+
+        // ViewContentDTO es un ref struct: no puede ir dentro de un método async.
+        private void SetFeedbackContent(CombineSyllablesWord selected)
+        {
+            ViewContentDTO feedbackContent = new(
+                new[] { LoadSprite(selected.Path) },
+                new[] { selected.Word },
+                Array.Empty<string>()
+            );
+
+            _feedbackController.SetItemsContent(in feedbackContent, length: 1);
         }
 
         private async UniTaskVoid PlayFeedbackVoice(bool isCorrect, int correctIndex, int token)
