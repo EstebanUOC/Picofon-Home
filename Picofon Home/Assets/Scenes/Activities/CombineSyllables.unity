@@ -2264,7 +2264,7 @@ MonoBehaviour:
   _optionsSpacing: 5.4
   _optionsScale: 0.5
   _correctTint: {r: 0.55, g: 1, b: 0.55, a: 1}
-  _wrongTint: {r: 1, g: 0.55, b: 0.55, a: 1}
+  _wrongTint: {r: 1, g: 0.72, b: 0.3, a: 1}
   _editorPlanId: 0
   _editorChildId: 
   _editorLanguage: 2

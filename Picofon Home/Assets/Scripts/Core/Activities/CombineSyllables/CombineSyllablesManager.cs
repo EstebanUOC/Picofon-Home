@@ -102,7 +102,7 @@ namespace Picofon.Activities.CombineSyllables
         private Color _correctTint = new(0.55f, 1f, 0.55f, 1f);
 
         [SerializeField]
-        private Color _wrongTint = new(1f, 0.55f, 0.55f, 1f);
+        private Color _wrongTint = new(1f, 0.72f, 0.3f, 1f);
 
         [Header("Solo en el Editor: probar la escena con Play sin pasar por el mapa")]
         [SerializeField]
