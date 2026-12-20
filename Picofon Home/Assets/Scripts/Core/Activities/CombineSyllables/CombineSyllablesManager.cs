@@ -405,22 +405,21 @@ namespace Picofon.Activities.CombineSyllables
             _positiveClip = LoadVoice(voicePrefix, "P");
             _negativeClip = LoadVoice(voicePrefix, "N");
 
-            if (!_taskCompleted)
+            // Siempre se inicializa: con completed = true (plan ya hecho o prueba
+            // del Editor) el SessionManager no registra ni envía resultados.
+            GeneralSessionDTO sessionInfo = new()
             {
-                GeneralSessionDTO sessionInfo = new()
-                {
-                    TherapyPlanId = @params.PlanId,
-                    ChildId = @params.ChildId,
-                    Console = "MO",
-                    ConductedById = @params.ConductedById,
-                };
+                TherapyPlanId = @params.PlanId,
+                ChildId = @params.ChildId,
+                Console = "MO",
+                ConductedById = @params.ConductedById,
+            };
 
-                _sessionManager.InitializeSession(
-                    sessionInfo: sessionInfo,
-                    sessionResults: new TherapySessionDTO[_activities.Length],
-                    completed: _taskCompleted
-                );
-            }
+            _sessionManager.InitializeSession(
+                sessionInfo: sessionInfo,
+                sessionResults: new TherapySessionDTO[_activities.Length],
+                completed: _taskCompleted
+            );
 
             _progressBar.Initialize(_activities.Length, _taskCompleted);
 
