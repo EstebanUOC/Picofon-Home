@@ -354,6 +354,94 @@ namespace Picofon.Activities.CombineSyllables
             PlaceCard(_options[1], new Vector3(_optionsCenter.x + half, _optionsCenter.y, 0), _optionsScale);
         }
 
+        /// <summary>
+        /// En pantallas entre 3:2 y 16:9 sin zoom de ActivityCameraFit (Redmi
+        /// Pad SE 8.7, 1340×800) la carta de arriba a la derecha tocaba el
+        /// contador de oralnitas. Si se tocan, la fila de arriba se desplaza a
+        /// la izquierda (sin chocar con la barra de progreso) y, si no basta,
+        /// baja. En 16:9, en iPhone y en iPad no se tocan y nada cambia.
+        /// </summary>
+        private void AvoidCounterOverlap()
+        {
+            const float margin = 0.15f;
+
+            Camera camera = Camera.main;
+
+            if (camera == null || _counterTransform == null)
+                return;
+
+            // El CanvasScaler ya aplicó el ajuste de ActivityCameraFit (un frame).
+            Canvas.ForceUpdateCanvases();
+
+            Rect counter = WorldRect(_counterTransform, camera);
+            Rect card = CardRect(_parts[1]);
+
+            float overlapX = card.xMax + margin - counter.xMin;
+            float overlapY = card.yMax + margin - counter.yMin;
+
+            if (overlapX <= 0f || overlapY <= 0f)
+                return;
+
+            float shiftX = overlapX;
+
+            if (_progressBarTransform != null)
+            {
+                Rect bar = WorldRect(_progressBarTransform, camera);
+                float room = CardRect(_parts[0]).xMin - margin - bar.xMax;
+                shiftX = Mathf.Clamp(shiftX, 0f, Mathf.Max(0f, room));
+            }
+
+            float shiftY = shiftX < overlapX ? overlapY : 0f;
+
+            foreach (Card part in _parts)
+            {
+                part.Root.position += new Vector3(-shiftX, -shiftY, 0f);
+            }
+        }
+
+        private static Rect CardRect(Card card)
+        {
+            Bounds local = card.Frame.sprite != null ? card.Frame.sprite.bounds : new Bounds();
+            Vector3 min = card.Frame.transform.TransformPoint(local.min);
+            Vector3 max = card.Frame.transform.TransformPoint(local.max);
+
+            return Rect.MinMaxRect(
+                Mathf.Min(min.x, max.x),
+                Mathf.Min(min.y, max.y),
+                Mathf.Max(min.x, max.x),
+                Mathf.Max(min.y, max.y)
+            );
+        }
+
+        /// <summary>Rectángulo de un elemento de la interfaz en unidades de mundo.</summary>
+        private static Rect WorldRect(RectTransform rect, Camera camera)
+        {
+            Vector3[] corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+
+            Canvas canvas = rect.GetComponentInParent<Canvas>();
+
+            if (canvas != null && canvas.rootCanvas.renderMode == RenderMode.ScreenSpaceOverlay)
+            {
+                for (int i = 0; i < 4; i++)
+                {
+                    corners[i] = camera.ScreenToWorldPoint(corners[i]);
+                }
+            }
+
+            // Con la barra girada las esquinas no van en orden: mínimo y máximo.
+            Vector2 min = corners[0];
+            Vector2 max = corners[0];
+
+            for (int i = 1; i < 4; i++)
+            {
+                min = Vector2.Min(min, corners[i]);
+                max = Vector2.Max(max, corners[i]);
+            }
+
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
+
         private static void PlaceCard(Card card, Vector3 position, float scale)
         {
             card.Root.localPosition = position;
@@ -426,6 +514,10 @@ namespace Picofon.Activities.CombineSyllables
 
             _loadStep = "fade";
             _fade.FirstLoad();
+
+            // Antes de PositionUI, que saca el contador de la pantalla para
+            // animarlo después.
+            AvoidCounterOverlap();
 
             PositionUI();
 
