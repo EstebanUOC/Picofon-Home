@@ -3475,6 +3475,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 56283927979d952819c59e97de7a91e7, type: 2}
   - {fileID: 11400000, guid: fae657f77d1e37042a5270d30f612e8d, type: 2}
   - {fileID: 11400000, guid: 497357e4dbe045936884994a3e58cd86, type: 2}
+  - {fileID: 11400000, guid: bcc3e8e0e7cf4be1934532b3e81baf1d, type: 2}
   _canvas: {fileID: 1805974928}
   _levelPrefab: {fileID: 5802726018472738063, guid: efa43f099012534e9b7c52325476378b, type: 3}
   _marker: {fileID: 1969754793}

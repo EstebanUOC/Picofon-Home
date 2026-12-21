@@ -35,6 +35,10 @@ namespace Picofon.Core.MapPath
 
         private const int Rows = 2;
 
+        // _configurations: 0 Basket, 1 Cross River, 2 Balloon Party (escena
+        // lúdica), 3 Balloon Sea, 4 Segmentation (SPS), 5 Combinar sílabas.
+        private const int CombineSyllablesConfigIndex = 5;
+
         # endregion
 
         # region References
@@ -242,6 +246,17 @@ namespace Picofon.Core.MapPath
 
             ActivityType activityType =
                 template != null ? (ActivityType)template.TaskTypeId : ActivityType.Judge;
+
+            // Combinar sílabas (skill 5): el backend lo manda con mechanic BASKET,
+            // pero tiene su propio icono (dos cartas "A + B").
+            if (
+                template != null
+                && template.IsCombineSyllables
+                && _configurations.Length > CombineSyllablesConfigIndex
+            )
+            {
+                return _configurations[CombineSyllablesConfigIndex];
+            }
 
             switch (plan.Mechanic)
             {
