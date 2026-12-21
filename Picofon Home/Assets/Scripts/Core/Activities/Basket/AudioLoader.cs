@@ -504,9 +504,11 @@ namespace Picofon.Activities.Basket
             }
         }
 
+        // Failed también termina la espera: si un audio no se puede decodificar,
+        // la escena sigue sin él en vez de quedarse para siempre en la carga.
         private bool IsAudioLoaded()
         {
-            return _clip.loadState == AudioDataLoadState.Loaded;
+            return _clip.loadState is AudioDataLoadState.Loaded or AudioDataLoadState.Failed;
         }
 
         private async UniTask LoadAudio(AudioClip clip)

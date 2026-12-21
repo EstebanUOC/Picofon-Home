@@ -70,18 +70,32 @@ namespace Picofon.Activities.Basket.Services
                 // );
             }
 
-            using JsonDocument doc = JsonDocument.Parse(rawResponse);
-
-            JsonElement root = doc.RootElement;
-
-            ApiResponseView<T> responseView = new(root);
-
-            if (!responseView.Success)
+            // Una respuesta que no se puede leer (JSON o deserialización) vuelve
+            // como fallo con el motivo: la escena lo registra en LEVEL_ISSUE y
+            // vuelve al mapa en vez de quedarse en la pantalla de carga.
+            try
             {
-                return ApiResult<T>.Fail(responseView.ErrorMessage);
-            }
+                using JsonDocument doc = JsonDocument.Parse(rawResponse);
 
-            return ApiResult<T>.Ok(responseView.Data);
+                JsonElement root = doc.RootElement;
+
+                ApiResponseView<T> responseView = new(root);
+
+                if (!responseView.Success)
+                {
+                    return ApiResult<T>.Fail(responseView.ErrorMessage);
+                }
+
+                return ApiResult<T>.Ok(responseView.Data);
+            }
+            catch (System.Exception e)
+            {
+                UnityEngine.Debug.LogException(e);
+
+                return ApiResult<T>.Fail(
+                    $"Invalid /questions response for {typeof(T).Name}: {e.GetType().Name}: {e.Message}"
+                );
+            }
         }
     }
 }

@@ -40,6 +40,10 @@ namespace Picofon.Activities.CombineSyllables
         // Pausa entre los audios de la presentación de cada ronda.
         private const float AudioGapSeconds = 0.6f;
 
+        // Si la carga (datos + audios) no termina en este tiempo, se registra
+        // en LEVEL_ISSUE y se vuelve al mapa: la nave no se queda para siempre.
+        private const int LoadTimeoutSeconds = 40;
+
         #region References
 
         [Header("Carta plantilla de la escena (Papirus)")]
@@ -157,6 +161,10 @@ namespace Picofon.Activities.CombineSyllables
         private float _defaultProgressBarValue;
         private float _defaultMenuX;
 
+        // Paso de la carga en curso: va en el detalle de LEVEL_ISSUE si falla.
+        private string _loadStep = "start";
+        private bool _failed;
+
         private CombineSyllablesActivity Current => _activities[_currentIndex];
 
         public void Awake()
@@ -184,7 +192,29 @@ namespace Picofon.Activities.CombineSyllables
             AudioManager.Instance?.UnloadAudios();
         }
 
+        /// <summary>
+        /// Un async void se traga las excepciones: sin este try/catch, un fallo
+        /// al cargar dejaba la pantalla de carga (la nave) para siempre y no
+        /// quedaba rastro. Ahora se registra en LEVEL_ISSUE (stage EXCEPTION,
+        /// con el paso y el error) y el niño vuelve al mapa.
+        /// </summary>
         public async void Start()
+        {
+            try
+            {
+                await StartActivity();
+            }
+            catch (OperationCanceledException) when (this == null)
+            {
+                // Se salió de la escena mientras cargaba.
+            }
+            catch (Exception e)
+            {
+                await FailAndReturnToMap(e);
+            }
+        }
+
+        private async UniTask StartActivity()
         {
             SceneOrientationHelper.LockToLandscape();
 
@@ -206,9 +236,38 @@ namespace Picofon.Activities.CombineSyllables
             }
 #endif
 
-            _feedbackController.Init(LevelPayload.Skill);
+            // El feedback de esta escena es el de Segmentation (palabra entera):
+            // no depende de la skill que traiga el mapa.
+            _loadStep = "feedback";
+            _feedbackController.Init(ActivitySkill.CombineSyllables);
 
             await LoadActivities(@params, language);
+        }
+
+        private async UniTask FailAndReturnToMap(Exception e)
+        {
+            if (_failed || this == null)
+                return;
+
+            _failed = true;
+
+            // Debug.LogException también sale en logcat en una build de release.
+            Debug.LogException(e);
+
+            string detail = $"[CombineSyllables] {_loadStep}: {e.GetType().Name}: {e.Message}\n{e.StackTrace}";
+
+            PerformanceLog.LogError(detail);
+
+            try
+            {
+                AudioManager.Instance?.Silence();
+            }
+            catch (Exception)
+            {
+                // Sin audio no pasa nada: lo importante es volver al mapa.
+            }
+
+            await LevelSkipper.SkipAndReturnToMap(LevelIssueStage.Exception, detail);
         }
 
         #region Cartas
@@ -365,9 +424,47 @@ namespace Picofon.Activities.CombineSyllables
         {
             await UniTask.WaitForEndOfFrame(this);
 
+            _loadStep = "fade";
             _fade.FirstLoad();
 
             PositionUI();
+
+            bool ready;
+
+            try
+            {
+                ready = await PrepareActivities(@params, language)
+                    .Timeout(TimeSpan.FromSeconds(LoadTimeoutSeconds));
+            }
+            catch (TimeoutException)
+            {
+                throw new TimeoutException(
+                    $"La carga no terminó en {LoadTimeoutSeconds} s (paso: {_loadStep})."
+                );
+            }
+
+            if (!ready || _failed || this == null)
+                return;
+
+            _loadStep = "start-round";
+
+            _fade.StopAndZoom();
+            AnimateUI().Forget();
+
+            SetupRound();
+
+            _loadStep = "playing";
+
+            await PresentRound(_roundToken, withIntro: true);
+        }
+
+        /// <summary>
+        /// Datos, audios y sesión. Devuelve false si ya se ha vuelto al mapa
+        /// (respuesta con error o sin actividades jugables).
+        /// </summary>
+        private async UniTask<bool> PrepareActivities(ActivityRequestParams @params, LanguageID language)
+        {
+            _loadStep = "questions";
 
             ApiResult<CombineSyllablesData> result =
                 await new BasketService().GetActivities<CombineSyllablesData>(@params);
@@ -377,7 +474,7 @@ namespace Picofon.Activities.CombineSyllables
                 PerformanceLog.LogError($"[CombineSyllables] Error loading activities: {result.Message}");
 
                 await LevelSkipper.SkipAndReturnToMap(LevelIssueStage.LoadActivities, result.Message);
-                return;
+                return false;
             }
 
             _activities = result.Data?.Activities;
@@ -391,19 +488,24 @@ namespace Picofon.Activities.CombineSyllables
                     "no activities",
                     cancelIfNotSkipped: true
                 );
-                return;
+                return false;
             }
 
             _currentIndex = 0;
 
             // 4 audios por actividad: parte 1, parte 2, opción 1, opción 2.
+            _loadStep = "word-audios";
             await AudioManager.Instance.LoadWordAudios(BuildAudioWords(), language);
+
+            _loadStep = "voices";
 
             string voicePrefix = language == LanguageID.Catalan ? "CA" : "SP";
             _lookClip = LoadVoice(voicePrefix, "I1");
             _questionClip = LoadVoice(voicePrefix, "I2");
             _positiveClip = LoadVoice(voicePrefix, "P");
             _negativeClip = LoadVoice(voicePrefix, "N");
+
+            _loadStep = "session";
 
             // Siempre se inicializa: con completed = true (plan ya hecho o prueba
             // del Editor) el SessionManager no registra ni envía resultados.
@@ -423,12 +525,7 @@ namespace Picofon.Activities.CombineSyllables
 
             _progressBar.Initialize(_activities.Length, _taskCompleted);
 
-            _fade.StopAndZoom();
-            AnimateUI().Forget();
-
-            SetupRound();
-
-            await PresentRound(_roundToken, withIntro: true);
+            return true;
         }
 
         private static bool IsPlayable(CombineSyllablesActivity[] activities)
@@ -439,6 +536,9 @@ namespace Picofon.Activities.CombineSyllables
             foreach (CombineSyllablesActivity activity in activities)
             {
                 if (activity?.Parts is not { Length: 2 } || activity.Options is not { Length: 2 })
+                    return false;
+
+                if (Array.IndexOf(activity.Parts, null) >= 0 || Array.IndexOf(activity.Options, null) >= 0)
                     return false;
             }
 
