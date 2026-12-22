@@ -3483,6 +3483,10 @@ MonoBehaviour:
   _contentRect: {fileID: 963802370}
   _startPos: 400
   _spacing: {x: 1000, y: 500}
+  _pathDotSprite: {fileID: 21300000, guid: 18e1ddaf5cd04992098e99839c5448d9, type: 3}
+  _pathDotSize: 95
+  _pathDotsPerSegment: 4
+  _pathDotMargin: 45
 --- !u!1001 &1475495808
 PrefabInstance:
   m_ObjectHideFlags: 0
