@@ -47,7 +47,7 @@ namespace Picofon.Core
 
             _oralnitasButton.OnClick += () =>
             {
-                _counter.Show().Forget();
+                _counter.ShowFixed();
             };
 
             _playButton.OnClick += () =>

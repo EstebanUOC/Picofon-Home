@@ -114,12 +114,16 @@ namespace Picofon.Core.MapPath
                         await LevelDataStore.Instance.LoadPlans(childId);
                     }
 
+                    await LoadOralnitas(childId);
+
                     break;
 
                 case NextAction.CalculateLR:
                     await CalculateLearningRate(childId);
 
                     await LevelDataStore.Instance.LoadPlans(childId);
+
+                    await LoadOralnitas(childId);
 
                     break;
 
@@ -131,7 +135,7 @@ namespace Picofon.Core.MapPath
 
             _itemManager.RenderLevels(store: LevelDataStore.Instance, sequence: in sequence);
 
-            _counter.Show().Forget();
+            _counter.ShowFixed();
 
             await SkipLevelsThatFailedToRender(childId);
         }

@@ -1,4 +1,3 @@
-using Cysharp.Threading.Tasks;
 using PrimeTween;
 using TMPro;
 using UnityEngine;
@@ -12,6 +11,13 @@ namespace Picofon.Components
 
         [SerializeField]
         private bool _prueba = false;
+
+        // Punto 43: en el mapa el contador queda fijo arriba a la derecha, reducido
+        // para caber en la franja libre (200 de 1440) que hay encima de los niveles.
+        private const float FixedScale = 0.55f;
+        private static readonly Vector2 FixedPosition = new(-50f, -30f);
+
+        private bool _isFixed;
 
         private int _score;
 
@@ -32,25 +38,42 @@ namespace Picofon.Components
             }
         }
 
-        public async UniTaskVoid Show()
+        /// <summary>
+        /// Punto 43: entra en el mapa y se queda siempre visible. Si ya está puesto
+        /// (botón de la estrella del menú), solo da un pequeño salto para señalarlo.
+        /// </summary>
+        public void ShowFixed()
         {
-            RectTransform rectTransform = transform as RectTransform;
+            RectTransform rectTransform = (RectTransform)transform;
+
+            if (_isFixed)
+            {
+                Tween.StopAll(onTarget: rectTransform);
+                PlaceFixed(rectTransform);
+                _ = Tween.PunchScale(rectTransform, Vector3.one * 0.15f, duration: 0.5f);
+                return;
+            }
+
+            _isFixed = true;
+
+            Vector2 start = FixedPosition;
+            start.x = 700f;
+
+            rectTransform.localScale = Vector3.one * FixedScale;
+            rectTransform.anchoredPosition = start;
 
             _ = Tween.UIAnchoredPositionX(
                 rectTransform,
-                endValue: -50f,
+                endValue: FixedPosition.x,
                 duration: 0.5f,
                 ease: Ease.OutCubic
             );
+        }
 
-            await UniTask.WaitForSeconds(3f);
-
-            _ = Tween.UIAnchoredPositionX(
-                rectTransform,
-                endValue: 700f,
-                duration: 0.5f,
-                ease: Ease.InCubic
-            );
+        private static void PlaceFixed(RectTransform rectTransform)
+        {
+            rectTransform.localScale = Vector3.one * FixedScale;
+            rectTransform.anchoredPosition = FixedPosition;
         }
 
         public void AddScore(bool correct)
