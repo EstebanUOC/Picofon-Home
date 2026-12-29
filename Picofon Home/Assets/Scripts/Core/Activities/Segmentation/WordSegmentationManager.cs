@@ -86,6 +86,9 @@ namespace Picofon.Activities.Segmentation
 
         #endregion
 
+        // Con 1 el cuadro tapaba la barra de progreso en 16:9 y en tablets.
+        private const float RoundCardScale = 0.82f;
+
         // Variables
 
         private DataManager _dataManager;
@@ -457,7 +460,7 @@ namespace Picofon.Activities.Segmentation
 
             Tween.Scale(
                 target: _papirusTransform,
-                endValue: Vector3.one,
+                endValue: Vector3.one * RoundCardScale,
                 duration: 0.5f,
                 ease: Ease.OutCubic
             );

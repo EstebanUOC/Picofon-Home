@@ -17,6 +17,10 @@ namespace Picofon.Components
     {
         private const float CanvasHeight = 1080f;
 
+        // En móviles la barra de progreso de Basket va en vertical a la izquierda
+        // y en 16:9 tapaba el primer aro. En tablets va arriba y no hace falta.
+        private const float BasketPhoneMinAspect = 2.02f;
+
         private Camera _camera;
         private float _minAspect;
         private bool _keepBottom;
@@ -40,7 +44,7 @@ namespace Picofon.Components
             (minAspect, keepBottom) = scene switch
             {
                 "BasketScene_J" or "BasketScene_R" or "BasketScene_S" => (1.6f, false),
-                "CrossRiverScene_J" => (1.6f, false),
+                "CrossRiverScene_J" => (16f / 9f, false),
                 "Segmentation" or "Segmentation_R" => (16f / 9f, true),
                 // Combinar sílabas: con 16:9 en el iPad se alejaba demasiado.
                 "CombineSyllables" => (1.5f, true),
@@ -64,6 +68,9 @@ namespace Picofon.Components
         {
             if (!TryGetLayout(scene.name, out float minAspect, out bool keepBottom))
                 return;
+
+            if (scene.name.StartsWith("BasketScene") && !SceneOrientationHelper.IsTablet())
+                minAspect = BasketPhoneMinAspect;
 
             Camera camera = Camera.main;
 
