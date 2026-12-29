@@ -48,6 +48,9 @@ namespace Picofon.Core.MapPath
 
         private string _conductedById;
 
+        // Punto 43: amigos de Lluni liberados, junto al contador de oralnitas.
+        private Counter _friendsCounter;
+
         public void Start()
         {
             GamePrefs.PreferredLanguageID = MapPathPayload.LanguageId;
@@ -136,6 +139,11 @@ namespace Picofon.Core.MapPath
             _itemManager.RenderLevels(store: LevelDataStore.Instance, sequence: in sequence);
 
             _counter.ShowFixed();
+
+            if (_friendsCounter != null)
+            {
+                _friendsCounter.ShowFixed();
+            }
 
             await SkipLevelsThatFailedToRender(childId);
         }
@@ -353,6 +361,19 @@ namespace Picofon.Core.MapPath
             }
 
             _counter.SetScore(response.Data.CorrectAnswers);
+
+            if (response.Data.FriendsTotal is int friends)
+            {
+                if (_friendsCounter == null)
+                {
+                    _friendsCounter = _counter.CreateFixedNeighbour(
+                        "Friends Counter",
+                        Resources.Load<Sprite>("Images/CrossRiver/Lluni")
+                    );
+                }
+
+                _friendsCounter.SetScore(friends);
+            }
         }
 
         private async UniTask LoadScene(string sceneName)

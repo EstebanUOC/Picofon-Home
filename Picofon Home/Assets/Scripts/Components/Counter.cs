@@ -1,6 +1,7 @@
 using PrimeTween;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Picofon.Components
 {
@@ -15,7 +16,9 @@ namespace Picofon.Components
         // Punto 43: en el mapa el contador queda fijo arriba a la derecha, reducido
         // para caber en la franja libre (200 de 1440) que hay encima de los niveles.
         private const float FixedScale = 0.55f;
-        private static readonly Vector2 FixedPosition = new(-50f, -30f);
+        private const float FixedGap = 20f;
+
+        private Vector2 _fixedPosition = new(-50f, -30f);
 
         private bool _isFixed;
 
@@ -56,7 +59,7 @@ namespace Picofon.Components
 
             _isFixed = true;
 
-            Vector2 start = FixedPosition;
+            Vector2 start = _fixedPosition;
             start.x = 700f;
 
             rectTransform.localScale = Vector3.one * FixedScale;
@@ -64,16 +67,47 @@ namespace Picofon.Components
 
             _ = Tween.UIAnchoredPositionX(
                 rectTransform,
-                endValue: FixedPosition.x,
+                endValue: _fixedPosition.x,
                 duration: 0.5f,
                 ease: Ease.OutCubic
             );
         }
 
-        private static void PlaceFixed(RectTransform rectTransform)
+        private void PlaceFixed(RectTransform rectTransform)
         {
             rectTransform.localScale = Vector3.one * FixedScale;
-            rectTransform.anchoredPosition = FixedPosition;
+            rectTransform.anchoredPosition = _fixedPosition;
+        }
+
+        /// <summary>
+        /// Punto 43: otro contador con el mismo aspecto y distinto icono, a la
+        /// izquierda de este. Queda fuera de pantalla hasta llamar a ShowFixed.
+        /// </summary>
+        public Counter CreateFixedNeighbour(string counterName, Sprite icon)
+        {
+            Counter neighbour = Instantiate(this, transform.parent);
+            neighbour.name = counterName;
+            neighbour.transform.SetSiblingIndex(transform.GetSiblingIndex());
+
+            RectTransform rectTransform = (RectTransform)neighbour.transform;
+
+            neighbour._fixedPosition = _fixedPosition;
+            neighbour._fixedPosition.x -= rectTransform.sizeDelta.x * FixedScale + FixedGap;
+
+            Vector2 hidden = neighbour._fixedPosition;
+            hidden.x = 700f;
+            rectTransform.anchoredPosition = hidden;
+
+            Transform iconTransform = neighbour.transform.Find("Icon");
+
+            if (icon != null && iconTransform != null)
+            {
+                Image image = iconTransform.GetComponent<Image>();
+                image.sprite = icon;
+                image.preserveAspect = true;
+            }
+
+            return neighbour;
         }
 
         public void AddScore(bool correct)

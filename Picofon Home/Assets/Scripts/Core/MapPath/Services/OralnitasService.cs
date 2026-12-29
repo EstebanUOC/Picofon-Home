@@ -10,6 +10,12 @@ namespace Picofon.Core.MapPath.Services
     public readonly struct OralnitasData
     {
         public readonly int CorrectAnswers { get; init; }
+
+        /// <summary>
+        /// Amigos de Lluni liberados en todas las escenas lúdicas (punto 43).
+        /// null si el backend aún no lo envía.
+        /// </summary>
+        public readonly int? FriendsTotal { get; init; }
     }
 
     public readonly struct OralnitasService
