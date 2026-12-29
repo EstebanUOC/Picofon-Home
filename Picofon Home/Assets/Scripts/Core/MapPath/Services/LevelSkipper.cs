@@ -116,6 +116,15 @@ namespace Picofon.Core.MapPath
                 return;
             }
 
+            // Un nivel ya superado que no carga al repetirlo no se salta ni se
+            // cancela: se vuelve al mapa con el progreso intacto.
+            if (LevelPayload.TaskCompleted)
+            {
+                PerformanceLog.LogWarning($"[LevelIssue] {stage} al repetir un nivel: {detail}");
+                SceneManager.LoadScene("MapPathScene");
+                return;
+            }
+
             _busy = true;
 
             try

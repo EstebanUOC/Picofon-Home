@@ -14,7 +14,7 @@ namespace Picofon.Core.Auth.Panels
     using UnityEngine;
     using UnityEngine.Localization.Settings;
 
-    public class RegisterUser : MonoBehaviour
+    public class RegisterUser : MonoBehaviour, IBackPanel
     {
         #region Constants
 
@@ -94,7 +94,10 @@ namespace Picofon.Core.Auth.Panels
         {
             _returnButton.OnClick += () => _uiManager.ShowPanel(PanelEnum.Login);
 
-            _togglePasswordButton.OnClick += TooglePasswordVisibility;
+            // El ojo de "Iniciar sesión" se repite en los dos campos del registro.
+            AddPasswordToggle(_loginPasswordInput, _togglePasswordButton);
+            AddPasswordToggle(_registerPasswordInput, ClonePasswordToggle(_registerPasswordInput));
+            AddPasswordToggle(_registerConfirmPasswordInput, ClonePasswordToggle(_registerConfirmPasswordInput));
 
             _loginButton.OnClick += Login;
             _goRegisterButton.OnClick += ShowRegister;
@@ -388,12 +391,50 @@ namespace Picofon.Core.Auth.Panels
             RegisterAsync().Forget();
         }
 
-        private void TooglePasswordVisibility()
+        public bool GoBack()
         {
-            _loginPasswordInput.contentType =
-                _loginPasswordInput.contentType == TMP_InputField.ContentType.Password
-                    ? TMP_InputField.ContentType.Standard
-                    : TMP_InputField.ContentType.Password;
+            _uiManager.ShowPanel(PanelEnum.Login);
+            return true;
+        }
+
+        private SimpleButton ClonePasswordToggle(TMP_InputField input)
+        {
+            return Instantiate(_togglePasswordButton, input.transform, false);
+        }
+
+        private static void AddPasswordToggle(TMP_InputField input, SimpleButton toggle)
+        {
+            // Hueco a la derecha para que el texto no pase por debajo del ojo.
+            RectTransform area = input.textViewport;
+            area.offsetMax = new Vector2(-100f, area.offsetMax.y);
+
+            // El ojo solo muestra u oculta: no debe activar el campo ni abrir el teclado.
+            toggle.gameObject.AddComponent<Picofon.Core.Auth.Components.PressShield>();
+
+            // Zona de toque más amplia, para no dar al campo sin querer.
+            if (toggle.TryGetComponent(out UnityEngine.UI.Image eye))
+                eye.raycastPadding = new Vector4(-20f, -20f, -20f, -20f);
+
+            toggle.OnClick += () => SetPasswordVisible(
+                input,
+                toggle,
+                input.contentType == TMP_InputField.ContentType.Password
+            );
+
+            SetPasswordVisible(input, toggle, false);
+        }
+
+        private static void SetPasswordVisible(TMP_InputField input, SimpleButton toggle, bool visible)
+        {
+            input.contentType = visible
+                ? TMP_InputField.ContentType.Standard
+                : TMP_InputField.ContentType.Password;
+
+            input.ForceLabelUpdate();
+
+            // Ojo apagado: contraseña oculta. Ojo encendido: contraseña a la vista.
+            if (toggle.TryGetComponent(out UnityEngine.UI.Image icon))
+                icon.color = visible ? new Color32(61, 181, 230, 255) : new Color32(47, 127, 134, 150);
         }
     }
 }

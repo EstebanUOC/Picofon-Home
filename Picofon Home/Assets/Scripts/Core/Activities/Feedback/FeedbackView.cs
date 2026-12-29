@@ -38,6 +38,8 @@ namespace Picofon.Activities.Feedback
             FeedbackNeutral.SetActive(!isPositive);
 
             _imageComponent.SetActive(isPositive);
+
+            FeedbackFx.Play(isPositive ? FeedbackPositive : FeedbackNeutral, isPositive);
         }
 
         private void HandleContinueClicked()

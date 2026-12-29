@@ -1,6 +1,9 @@
 namespace Picofon.Activities.Feedback
 {
     using Cysharp.Threading.Tasks;
+    using Picofon.Components;
+    using Picofon.Core.Navigation;
+    using Picofon.Utils;
     using PrimeTween;
     using TMPro;
     using UnityEngine;
@@ -8,9 +11,9 @@ namespace Picofon.Activities.Feedback
     using UnityEngine.UI;
 
     /// <summary>
-    /// Punto 42: cierre de nivel sin texto, porque los niños aún no leen.
-    /// Lluni saltando, la oralnita con las ganadas en el nivel, confeti y un
-    /// "tirin". Un tick verde vuelve al mapa (o se cierra solo a los 8 s).
+    /// Punto 42: cierre de nivel. Lluni salta sobre el cielo de su galaxia y dice
+    /// que el nivel está terminado; debajo, las oralnitas ganadas. Quien aún no
+    /// lee lo entiende por la fiesta, el confeti y el "tirin". Un tick verde vuelve al mapa (o se cierra solo a los 8 s).
     /// </summary>
     public static class LevelCelebration
     {
@@ -18,6 +21,9 @@ namespace Picofon.Activities.Feedback
 
         public static async UniTask Show(int oralnitas)
         {
+            Picofon.Core.Navigation.BackButton.Blocked = true;
+            Picofon.Core.Navigation.BackButton.CloseOverlay?.Invoke();
+
             GameObject canvasObject = new("Level Celebration", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             Canvas canvas = canvasObject.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -35,49 +41,58 @@ namespace Picofon.Activities.Feedback
 
             Transform root = canvasObject.transform;
 
-            // Fondo oscuro que también bloquea los toques al nivel.
-            Image dim = NewImage("Dim", root, null, new Color(0.05f, 0.03f, 0.15f, 0f));
-            dim.raycastTarget = true;
-            dim.rectTransform.anchorMin = Vector2.zero;
-            dim.rectTransform.anchorMax = Vector2.one;
-            dim.rectTransform.offsetMin = dim.rectTransform.offsetMax = Vector2.zero;
-            Tween.Alpha(dim, 0.7f, 0.4f);
+            AddBackdrop(root);
 
-            // Tarjeta central.
-            Image card = NewImage("Card", root, null, new Color32(92, 70, 190, 255));
-            card.rectTransform.sizeDelta = new Vector2(1000, 500);
-            Image border = NewImage("Border", card.transform, null, Color.white);
-            border.rectTransform.sizeDelta = new Vector2(960, 460);
-            Image inner = NewImage("Inner", card.transform, null, new Color32(72, 52, 160, 255));
-            inner.rectTransform.sizeDelta = new Vector2(940, 440);
-            card.transform.localScale = Vector3.zero;
-            Tween.Scale(card.transform, Vector3.one, 0.5f, Ease.OutBack);
+            // Rayos de luz girando y estrellas alrededor de la tarjeta.
+            Image rays = NewImage("Rays", root, Resources.Load<Sprite>("Images/Galaxy/Rays"), new Color32(255, 226, 130, 200));
+            rays.rectTransform.sizeDelta = new Vector2(1500, 1500);
+            rays.rectTransform.anchoredPosition = new Vector2(-480, -60);
+            Tween.LocalRotation(rays.transform, Vector3.zero, new Vector3(0, 0, 180), 14f, Ease.Linear, cycles: -1);
 
-            // Lluni saltando a la izquierda.
-            Sprite lluni = Resources.Load<Sprite>("Images/CrossRiver/Lluni");
-            Image lluniImage = NewImage("Lluni", card.transform, lluni, Color.white);
+            Sprite starSprite = Resources.Load<Sprite>("Images/Galaxy/Star");
+
+            for (int i = 0; i < 14; i++)
+            {
+                Image star = NewImage("Star", root, starSprite, i % 2 == 0 ? new Color32(255, 201, 38, 255) : Color.white);
+                float angle = i / 14f * Mathf.PI * 2f;
+                float size = Random.Range(60f, 130f);
+                star.rectTransform.sizeDelta = new Vector2(size, size);
+                star.rectTransform.anchoredPosition = new Vector2(-480 + Mathf.Cos(angle) * 400f, -60 + Mathf.Sin(angle) * 420f);
+                Tween.Scale(star.transform, 0.3f, 1.1f, Random.Range(0.6f, 1.1f), Ease.InOutSine, cycles: -1, cycleMode: CycleMode.Yoyo);
+            }
+
+            // Lluni, grande y saltando, cuenta que el nivel está terminado.
+            Image lluniImage = NewImage("Lluni", root, Resources.Load<Sprite>("Images/CrossRiver/Lluni"), Color.white);
             lluniImage.preserveAspect = true;
-            lluniImage.rectTransform.sizeDelta = new Vector2(230, 270);
-            lluniImage.rectTransform.anchoredPosition = new Vector2(-250, -10);
-            Tween.LocalPositionY(lluniImage.transform, 30, 0.45f, Ease.OutQuad, cycles: -1, cycleMode: CycleMode.Yoyo, startDelay: 0.5f);
+            lluniImage.rectTransform.sizeDelta = new Vector2(560, 680);
+            lluniImage.rectTransform.anchoredPosition = new Vector2(-480, -110);
+            Tween.UIAnchoredPositionY(lluniImage.rectTransform, -50, 0.45f, Ease.OutQuad, cycles: -1, cycleMode: CycleMode.Yoyo, startDelay: 0.5f);
+            Tween.LocalRotation(lluniImage.transform, new Vector3(0, 0, -4), new Vector3(0, 0, 4), 0.9f, Ease.InOutSine, cycles: -1, cycleMode: CycleMode.Yoyo);
 
-            // Oralnita grande + número de las ganadas en el nivel.
+            RectTransform bubble = AddSpeech(root, new Vector2(330, 190), new Vector2(1000, 400));
+
+            // Pico del bocadillo hacia Lluni.
+            Image tail = NewImage("Tail", bubble, null, Color.white);
+            tail.rectTransform.sizeDelta = new Vector2(80, 80);
+            tail.rectTransform.anchoredPosition = new Vector2(-490, -70);
+            tail.rectTransform.localRotation = Quaternion.Euler(0, 0, 45);
+
+            // Oralnitas ganadas en el nivel.
             Sprite oralnita = Resources.Load<Sprite>("Images/BasketSprites/Oralnita");
-            Image oralnitaImage = NewImage("Oralnita", card.transform, oralnita, Color.white);
+            Image oralnitaImage = NewImage("Oralnita", root, oralnita, Color.white);
             oralnitaImage.preserveAspect = true;
-            oralnitaImage.rectTransform.sizeDelta = new Vector2(190, 190);
-            oralnitaImage.rectTransform.anchoredPosition = new Vector2(40, -10);
+            oralnitaImage.rectTransform.sizeDelta = new Vector2(180, 180);
+            oralnitaImage.rectTransform.anchoredPosition = new Vector2(70, -150);
 
-            TMP_Text count = NewText(card.transform, oralnitas.ToString(), 160, Color.white);
-            count.rectTransform.anchoredPosition = new Vector2(250, -10);
-            count.rectTransform.sizeDelta = new Vector2(260, 200);
+            TMP_Text count = NewText(root, oralnitas.ToString(), 150, Color.white);
+            count.rectTransform.anchoredPosition = new Vector2(260, -150);
 
             // Tick verde grande para volver.
-            Image button = NewImage("Continue", root, null, Color.white);
+            Image button = NewRounded("Continue", root, Color.white);
             button.raycastTarget = true;
             button.rectTransform.sizeDelta = new Vector2(190, 190);
-            button.rectTransform.anchoredPosition = new Vector2(0, -380);
-            Image fill = NewImage("Fill", button.transform, null, new Color32(76, 186, 80, 255));
+            button.rectTransform.anchoredPosition = new Vector2(560, -330);
+            Image fill = NewRounded("Fill", button.transform, new Color32(76, 186, 80, 255));
             fill.rectTransform.sizeDelta = new Vector2(166, 166);
             Image tickShort = NewImage("Tick", button.transform, null, Color.white);
             tickShort.rectTransform.sizeDelta = new Vector2(62, 26);
@@ -112,6 +127,48 @@ namespace Picofon.Activities.Feedback
             }
         }
 
+        /// <summary>Cielo de la galaxia del nivel (o la Tierra en el último) a pantalla completa.</summary>
+        public static void AddBackdrop(Transform root)
+        {
+            Image sky = NewImage("Sky", root, Resources.Load<Sprite>("Images/PanelFeedback/back_correct"), Color.white);
+
+            // También bloquea los toques al nivel.
+            sky.raycastTarget = true;
+            sky.rectTransform.anchorMin = Vector2.zero;
+            sky.rectTransform.anchorMax = Vector2.one;
+            sky.rectTransform.offsetMin = sky.rectTransform.offsetMax = Vector2.zero;
+            GalaxyAmbience.AddToPanel(sky.rectTransform, 0f);
+
+            CanvasGroup group = sky.gameObject.AddComponent<CanvasGroup>();
+            Tween.Alpha(group, 0f, 1f, 0.35f);
+        }
+
+        /// <summary>Bocadillo que dice qué nivel se ha terminado.</summary>
+        public static RectTransform AddSpeech(Transform root, Vector2 position, Vector2 size)
+        {
+            Image bubble = NewRounded("Speech", root, Color.white);
+            bubble.rectTransform.sizeDelta = size;
+            bubble.rectTransform.anchoredPosition = position;
+
+            bool last = GalaxyJourney.IsLastLevel;
+            int level = GalaxyJourney.Level + 1;
+
+            string title = last
+                ? UiLanguage.Text("¡Llegamos a la Tierra!", "Hem arribat a la Terra!")
+                : UiLanguage.Text("¡Lo lograste!", "Ho has aconseguit!");
+
+            string message = last
+                ? UiLanguage.Text("Has terminado el último nivel", "Has acabat l'últim nivell")
+                : UiLanguage.Text($"Has terminado el nivel {level}", $"Has acabat el nivell {level}");
+
+            Vector2 area = new(size.x - 100, size.y * 0.42f);
+            KidsUi.Text(bubble.transform, title, 96f, KidsUi.DarkTeal, area, new Vector2(0, size.y * 0.2f)).fontStyle = FontStyles.Bold;
+            KidsUi.Text(bubble.transform, message, 64f, KidsUi.Ink, area, new Vector2(0, -size.y * 0.2f));
+
+            Tween.Scale(bubble.transform, Vector3.zero, Vector3.one, 0.45f, Ease.OutBack, startDelay: 0.25f);
+            return bubble.rectTransform;
+        }
+
         private static void SpawnConfetti(Transform root)
         {
             Color32[] colors =
@@ -139,6 +196,15 @@ namespace Picofon.Activities.Feedback
             }
         }
 
+        // Tarjetas y botones con las esquinas redondeadas de la interfaz.
+        private static Image NewRounded(string name, Transform parent, Color color)
+        {
+            Image image = NewImage(name, parent, Resources.Load<Sprite>("Images/Auth/Shadow"), color);
+            image.type = Image.Type.Sliced;
+            image.pixelsPerUnitMultiplier = 1.6f;
+            return image;
+        }
+
         private static Image NewImage(string name, Transform parent, Sprite sprite, Color color)
         {
             GameObject go = new(name, typeof(RectTransform), typeof(Image));
@@ -163,7 +229,7 @@ namespace Picofon.Activities.Feedback
             text.alignment = TextAlignmentOptions.Center;
             text.color = color;
             text.outlineWidth = 0.2f;
-            text.outlineColor = new Color32(40, 30, 90, 255);
+            text.outlineColor = new Color32(36, 24, 54, 255);
             text.raycastTarget = false;
             text.enableWordWrapping = false;
             RectTransform rect = text.rectTransform;

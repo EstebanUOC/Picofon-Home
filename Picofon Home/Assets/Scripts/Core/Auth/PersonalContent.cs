@@ -331,7 +331,7 @@ namespace Picofon.Core.Auth
             card.gameObject.AddComponent<Button>().transition = Selectable.Transition.None;
 
             PickerLabel(card, Catalan ? "Mes i any de naixement" : "Mes y año de nacimiento", font, unit * 0.62f,
-                new Vector2(0, unit * 3.95f), new Vector2(width, unit), new Color32(70, 60, 120, 255));
+                new Vector2(0, unit * 3.95f), new Vector2(width, unit), new Color32(36, 24, 54, 255));
 
             DateTime today = DateTime.Today;
             int firstYear = today.AddMonths(-83).Year;
@@ -342,8 +342,8 @@ namespace Picofon.Core.Auth
             Button[] monthButtons = new Button[12];
             Button ok = null;
 
-            Color32 normal = new(236, 233, 248, 255);
-            Color32 selected = new(92, 70, 190, 255);
+            Color32 normal = new(227, 244, 245, 255);
+            Color32 selected = new(58, 143, 150, 255);
             Color32 disabled = new(245, 245, 245, 255);
 
             void Refresh()
@@ -368,7 +368,7 @@ namespace Picofon.Core.Auth
                 button.interactable = enabled;
                 button.GetComponent<Image>().color = isSelected ? selected : enabled ? normal : disabled;
                 TMP_Text label = button.GetComponentInChildren<TMP_Text>();
-                label.color = isSelected ? Color.white : enabled ? new Color32(50, 45, 80, 255) : new Color32(190, 190, 190, 255);
+                label.color = isSelected ? Color.white : enabled ? new Color32(36, 24, 54, 255) : new Color32(190, 190, 190, 255);
             }
 
             // Años en una fila.

@@ -84,6 +84,16 @@ namespace Picofon.Core.MapPath
             CalculateMiddle().Forget();
         }
 
+        /// <summary>Al deslizar los niveles se viaja por las galaxias del fondo.</summary>
+        public void Update()
+        {
+            if (_containerMiddle <= 0f)
+                return;
+
+            float center = -_contentRect.anchoredPosition.x + _containerMiddle;
+            GalaxyJourney.Travel((center - _startPos) / _spacing.x, _spacing.x / (_containerMiddle * 2f));
+        }
+
         private async UniTaskVoid CalculateMiddle()
         {
             await UniTask.WaitForEndOfFrame(this);
@@ -98,6 +108,13 @@ namespace Picofon.Core.MapPath
             int count = store.GetPlansCount();
             int current = store.CurrentLevel;
             int last = store.LastLevel;
+
+            // Solo vale el paso del nivel anterior al que toca, y de este mismo mapa.
+            if (last != current - 1)
+                last = -1;
+
+            // Con todo superado la marca se queda en el último.
+            int markerTarget = Mathf.Min(current, count - 1);
 
             float spacingMiddle = _spacing.y / 2;
 
@@ -159,7 +176,11 @@ namespace Picofon.Core.MapPath
                 if (i < current)
                     state = LevelState.Completed;
 
-                bool enabled = !locked && i == current;
+                // Los niveles superados se pueden repetir.
+                bool playable = plan?.TherapyTemplate != null || plan is { IsLudicScene: true };
+                bool enabled =
+                    i == current
+                    || (i < current && playable && plan.Status == Picofon.Utils.TherapyStatus.Completed);
 
                 LevelData data = new()
                 {
@@ -185,7 +206,10 @@ namespace Picofon.Core.MapPath
 
             _path.ChangePath(positions);
 
-            const float offset = 600;
+            GalaxyJourney.SetMap(count);
+
+            // Sitio a la derecha para la Tierra, donde acaba el viaje.
+            const float offset = 1100;
 
             RectTransform bottomLevel = _container
                 .GetChild(count - 1)
@@ -196,7 +220,7 @@ namespace Picofon.Core.MapPath
                 _contentRect.sizeDelta.y
             );
 
-            int markerIndex = current;
+            int markerIndex = markerTarget;
 
             if (last >= 0)
             {
@@ -213,8 +237,8 @@ namespace Picofon.Core.MapPath
 
             if (last >= 0)
             {
-                targetLevel = _container.GetChild(current).GetComponent<RectTransform>();
-                MoveMarkerToLevel(current, in sequence);
+                targetLevel = _container.GetChild(markerTarget).GetComponent<RectTransform>();
+                MoveMarkerToLevel(markerTarget, in sequence);
             }
 
             float targetPositionX = targetLevel.anchoredPosition.x - _containerMiddle;

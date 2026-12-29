@@ -9,7 +9,7 @@ namespace Picofon.Core.Auth.Panels
     using Cysharp.Threading.Tasks;
     using UnityEngine;
 
-    public class RolePanel : MonoBehaviour
+    public class RolePanel : MonoBehaviour, IBackPanel
     {
         [SerializeField]
         private UIManager _uiManager;
@@ -41,6 +41,12 @@ namespace Picofon.Core.Auth.Panels
             _backButton.OnClick += _authManager.Logout;
 
             _panel = GetComponent<RectTransform>();
+        }
+
+        public bool GoBack()
+        {
+            _authManager.Logout();
+            return true;
         }
 
         private void OnRoleSelected(UserRole roleType)

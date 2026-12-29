@@ -56,6 +56,14 @@ namespace Picofon.Core
             };
 
             BuildButtons();
+
+            // Vuelve a elegir quién juega.
+            Navigation.BackButton.Create(
+                transform,
+                new Vector2(148f, 0f),
+                confirm: false,
+                onBack: _uiManager.HandleExitButtonClicked
+            );
         }
 
         private Image _musicIcon;

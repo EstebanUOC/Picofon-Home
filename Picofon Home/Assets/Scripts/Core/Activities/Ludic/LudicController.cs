@@ -184,6 +184,12 @@ namespace Picofon.Activities
 
         public void CloudTouched(Transform cloud)
         {
+            // Con el aviso de salir abierto no se dispara.
+            if (Picofon.Core.Navigation.BackButton.CloseOverlay != null)
+            {
+                return;
+            }
+
             if (!_ready || _ending || _shots - _shotsUsed <= 0 || !_cannon.CanShoot())
             {
                 return;
@@ -213,6 +219,8 @@ namespace Picofon.Activities
             }
 
             _ending = true;
+            Picofon.Core.Navigation.BackButton.Blocked = true;
+            Picofon.Core.Navigation.BackButton.CloseOverlay?.Invoke();
 
             // Deja ver al último amigo antes del cierre.
             await UniTask.WaitForSeconds(EndDelaySeconds);
@@ -236,7 +244,8 @@ namespace Picofon.Activities
 
         private async UniTask SaveResultAsync()
         {
-            if (_planId == 0)
+            // Al repetir un nivel superado no se guarda otra vez.
+            if (_planId == 0 || LevelPayload.TaskCompleted)
             {
                 return;
             }
@@ -277,17 +286,16 @@ namespace Picofon.Activities
 
             Transform root = _hudCanvas.transform;
 
-            // Fondo oscuro.
-            Image dim = NewImage("End Dim", root, null, new Color(0.05f, 0.03f, 0.15f, 0f));
-            Stretch(dim.rectTransform);
-            Tween.Alpha(dim, 0.7f, 0.4f);
+            Picofon.Activities.Feedback.LevelCelebration.AddBackdrop(root);
+            Picofon.Activities.Feedback.LevelCelebration.AddSpeech(root, new Vector2(0, 425), new Vector2(980, 200));
 
             // Tarjeta central.
-            Image card = NewImage("End Card", root, null, new Color32(92, 70, 190, 255));
+            Image card = NewRounded("End Card", root, new Color32(47, 127, 134, 255));
             card.rectTransform.sizeDelta = new Vector2(1100, 640);
-            Image border = NewImage("Border", card.transform, null, new Color32(255, 255, 255, 255));
+            card.rectTransform.anchoredPosition = new Vector2(0, -80);
+            Image border = NewRounded("Border", card.transform, Color.white);
             border.rectTransform.sizeDelta = new Vector2(1060, 600);
-            Image inner = NewImage("Inner", card.transform, null, new Color32(72, 52, 160, 255));
+            Image inner = NewRounded("Inner", card.transform, new Color32(78, 168, 175, 255));
             inner.rectTransform.sizeDelta = new Vector2(1040, 580);
             card.transform.localScale = Vector3.zero;
             Tween.Scale(card.transform, Vector3.one, 0.5f, Ease.OutBack);
@@ -340,10 +348,10 @@ namespace Picofon.Activities
             count.SetText(friendsFreed.ToString());
 
             // Botón grande de continuar (tick verde, sin texto).
-            Image button = NewImage("Continue", root, null, new Color32(255, 255, 255, 255));
+            Image button = NewRounded("Continue", root, Color.white);
             button.rectTransform.sizeDelta = new Vector2(190, 190);
-            button.rectTransform.anchoredPosition = new Vector2(0, -430);
-            Image buttonFill = NewImage("Fill", button.transform, null, new Color32(76, 186, 80, 255));
+            button.rectTransform.anchoredPosition = new Vector2(700, -380);
+            Image buttonFill = NewRounded("Fill", button.transform, new Color32(76, 186, 80, 255));
             buttonFill.rectTransform.sizeDelta = new Vector2(166, 166);
             Image tickShort = NewImage("Tick", button.transform, null, Color.white);
             tickShort.rectTransform.sizeDelta = new Vector2(62, 26);
@@ -416,6 +424,15 @@ namespace Picofon.Activities
             }
         }
 
+        // Tarjetas y botones con las esquinas redondeadas de la interfaz.
+        private static Image NewRounded(string name, Transform parent, Color color)
+        {
+            Image image = NewImage(name, parent, Resources.Load<Sprite>("Images/Auth/Shadow"), color);
+            image.type = Image.Type.Sliced;
+            image.pixelsPerUnitMultiplier = 1.6f;
+            return image;
+        }
+
         private static Image NewImage(string name, Transform parent, Sprite sprite, Color color)
         {
             GameObject go = new(name, typeof(RectTransform), typeof(Image));
@@ -427,13 +444,6 @@ namespace Picofon.Activities
             RectTransform rect = image.rectTransform;
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
             return image;
-        }
-
-        private static void Stretch(RectTransform rect)
-        {
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
         }
 
         private void RefreshHud()
@@ -498,6 +508,13 @@ namespace Picofon.Activities
                 rect.sizeDelta = new Vector2(90, 110);
             }
 
+            Picofon.Core.Navigation.BackButton.Create(
+                canvasObject.transform,
+                new Vector2(50f, -280f),
+                confirm: true,
+                onBack: () => SceneManager.LoadScene("MapPathScene")
+            );
+
             _friendsText = CreateText(canvasObject.transform, new Vector2(170, -150), 64, TextAlignmentOptions.Left);
         }
 
@@ -512,7 +529,7 @@ namespace Picofon.Activities
             text.color = Color.white;
             text.fontStyle = FontStyles.Bold;
             text.outlineWidth = 0.2f;
-            text.outlineColor = new Color32(40, 30, 90, 255);
+            text.outlineColor = new Color32(36, 24, 54, 255);
 
             RectTransform rect = go.GetComponent<RectTransform>();
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);

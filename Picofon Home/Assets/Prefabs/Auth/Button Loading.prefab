@@ -58,7 +58,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.58431375, g: 0.4392157, b: 1, a: 1}
+  m_Color: {r: 0.1843137, g: 0.4980392, b: 0.5254902, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 0
@@ -169,7 +169,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.5019608, g: 0.39215687, b: 0.9254902, a: 1}
+  m_Color: {r: 0.1843137, g: 0.4980392, b: 0.5254902, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 0
@@ -523,15 +523,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4866905140876297264, guid: dc3d3d48be2d0e06bbbeb7f2a170d004, type: 3}
       propertyPath: m_Color.b
-      value: 0.9254902
+      value: 0.5254902
       objectReference: {fileID: 0}
     - target: {fileID: 4866905140876297264, guid: dc3d3d48be2d0e06bbbeb7f2a170d004, type: 3}
       propertyPath: m_Color.g
-      value: 0.39215687
+      value: 0.4980392
       objectReference: {fileID: 0}
     - target: {fileID: 4866905140876297264, guid: dc3d3d48be2d0e06bbbeb7f2a170d004, type: 3}
       propertyPath: m_Color.r
-      value: 0.5019608
+      value: 0.1843137
       objectReference: {fileID: 0}
     - target: {fileID: 5373166304374845315, guid: dc3d3d48be2d0e06bbbeb7f2a170d004, type: 3}
       propertyPath: m_Name

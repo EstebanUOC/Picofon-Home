@@ -45,6 +45,15 @@ namespace Picofon.Activities.Basket
             _exitButton.EventChannel = eventChannel;
 
             eventChannel.OnRaised += HandleOptionSelected;
+
+            // Flecha para volver al mapa sin tener que abrir el menú.
+            Picofon.Core.Navigation.BackButton.Create(
+                transform,
+                new Vector2(148f, 0f),
+                confirm: true,
+                onBack: () => HandleOptionSelected(GameMenuEvent.Exit),
+                menu: (RectTransform)transform
+            );
         }
 
         private void HandleOptionSelected(GameMenuEvent menuEvent)

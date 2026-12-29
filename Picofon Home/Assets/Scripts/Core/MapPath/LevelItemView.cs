@@ -1,5 +1,6 @@
 namespace Picofon.Core.MapPath
 {
+    using PrimeTween;
     using UnityEngine;
     using UnityEngine.UI;
 
@@ -41,9 +42,6 @@ namespace Picofon.Core.MapPath
         private LevelConfig _config;
         private int _index = 0;
 
-        private readonly Color32 _syllableColor = new(255, 255, 255, 255);
-        private readonly Color32 _phonemeColor = new(206, 129, 225, 255);
-
         private const string ScreeningContentPath = "Images/MapPath/Level/ContentGold";
         private const string ScreeningShadowPath = "Images/MapPath/Level/ShadowGold";
 
@@ -70,17 +68,23 @@ namespace Picofon.Core.MapPath
             {
                 _content.sprite = _screeningContent;
                 _shadow.sprite = _screeningShadow;
-                _content.color = _syllableColor;
-                _shadow.color = _syllableColor;
+                _content.color = Color.white;
+                _shadow.color = Color.white;
             }
             else
             {
                 _content.sprite = _defaultContent;
                 _shadow.sprite = _defaultShadow;
-                SetBackgroundColor(data.Type);
+                SetBackgroundColor(data.Id);
             }
 
             _icon.sprite = data.Config.LevelIcon;
+
+            // El nivel que toca late para que se vea dónde hay que pulsar.
+            if (data.State == LevelState.Unlocked)
+            {
+                Tween.Scale(transform, 1.08f, 0.7f, Ease.InOutSine, cycles: -1, cycleMode: CycleMode.Yoyo);
+            }
         }
 
         private static bool LoadScreeningSprites()
@@ -109,14 +113,10 @@ namespace Picofon.Core.MapPath
             }
         }
 
-        private void SetBackgroundColor(LevelType levelType)
+        // Los niveles de una misma galaxia comparten color.
+        private void SetBackgroundColor(int index)
         {
-            Color32 newColor = levelType switch
-            {
-                LevelType.Syllable => _syllableColor,
-                LevelType.Phoneme => _phonemeColor,
-                _ => _syllableColor,
-            };
+            Color32 newColor = Picofon.Components.GalaxyJourney.ButtonColor(index);
 
             _shadow.color = newColor;
             _content.color = newColor;

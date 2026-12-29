@@ -41,7 +41,7 @@ namespace Picofon.Core.MapPath.Models
 
         public char? Vowel { get; init; }
 
-        public TherapyStatus Status { get; init; }
+        public TherapyStatus Status { get; set; }
 
         // null en planes LUDIC_SCENE (HOME_DISCOVERY v3)
         public TherapyTemplate TherapyTemplate { get; init; }

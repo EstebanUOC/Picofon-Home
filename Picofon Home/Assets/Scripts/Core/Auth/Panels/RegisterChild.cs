@@ -15,7 +15,7 @@ namespace Picofon.Core.Auth.Panels
     using UnityEngine.UI;
     using static TMPro.TMP_Dropdown;
 
-    public class RegisterChild : MonoBehaviour
+    public class RegisterChild : MonoBehaviour, IBackPanel
     {
         public static bool IsUpdate { get; set; }
 
@@ -210,6 +210,14 @@ namespace Picofon.Core.Auth.Panels
             _backLabel.text = isFirst
                 ? UiLanguage.Text("Cancelar", "Cancel·la")
                 : UiLanguage.Text("Atrás", "Enrere");
+        }
+
+        public bool GoBack()
+        {
+            if (_backButton != null && _backButton.interactable)
+                HandleBack();
+
+            return true;
         }
 
         private void HandleBack()
