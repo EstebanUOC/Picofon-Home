@@ -35,6 +35,13 @@ namespace Picofon.Core.Auth
         Normal,
     }
 
+    /// <summary>Panel que sabe volver al anterior.</summary>
+    public interface IBackPanel
+    {
+        /// <summary>Devuelve false si no hay nada detrás.</summary>
+        bool GoBack();
+    }
+
     public class UIManager : MonoBehaviour
     {
         [SerializeField]
@@ -95,6 +102,34 @@ namespace Picofon.Core.Auth
                 _currentPanel = _nextPanel;
                 _currentPanel.gameObject.SetActive(true);
             };
+        }
+
+        /// <summary>Botón o gesto "atrás" de Android.</summary>
+        public void Update()
+        {
+            if (!Input.GetKeyDown(KeyCode.Escape))
+                return;
+
+            bool busy =
+                _currentPanel == null
+                || !_currentPanel.gameObject.activeInHierarchy
+                || _modalPanel.gameObject.activeInHierarchy
+                || (_fadeOverlay.gameObject.activeInHierarchy && _fadeOverlay.color.a > 0.01f);
+
+            if (busy)
+                return;
+
+            IBackPanel panel = _currentPanel.GetComponentInChildren<IBackPanel>();
+
+            if (panel != null && panel.GoBack())
+                return;
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+            // En la primera pantalla se deja la app en segundo plano, sin cerrarla.
+            using AndroidJavaClass player = new("com.unity3d.player.UnityPlayer");
+            using AndroidJavaObject activity = player.GetStatic<AndroidJavaObject>("currentActivity");
+            activity.Call<bool>("moveTaskToBack", true);
+#endif
         }
 
         public void ShowPanel(PanelEnum panel, bool animate = true)

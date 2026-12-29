@@ -42,6 +42,14 @@ namespace Picofon.Core.Auth.Loadings
                 gameObject.SetActive(true);
             }
 
+            // Cielo con estrellas en lugar del fondo liso.
+            if (transform.Find("Background") is RectTransform background && background.TryGetComponent(out Image sky))
+            {
+                sky.sprite = Resources.Load<Sprite>("Images/PanelFeedback/back_correct");
+                sky.color = Color.white;
+                GalaxyAmbience.AddToPanel(background, 0f);
+            }
+
             _loadingTween = Tween.EulerAngles(
                 _loading,
                 startValue: Vector3.zero,

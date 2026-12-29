@@ -47,9 +47,12 @@ namespace Picofon.Activities.Basket
             _activityStartTime = DateTime.UtcNow;
         }
 
+        // Al repetir un nivel superado los juegos no inicializan la sesión.
+        private bool IsReplay => _taskCompleted || _sessionResults == null;
+
         public void RecordActivityResult(in TaskInfo taskInfo)
         {
-            if (_taskCompleted)
+            if (IsReplay)
                 return;
 
             DateTime now = DateTime.UtcNow;
@@ -72,7 +75,7 @@ namespace Picofon.Activities.Basket
             // if (Application.isEditor)
             //     return;
 
-            if (_taskCompleted)
+            if (IsReplay)
                 return;
 
             SessionService sessionService = new();

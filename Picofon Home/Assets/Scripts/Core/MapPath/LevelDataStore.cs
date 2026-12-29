@@ -92,8 +92,23 @@ namespace Picofon.Core.MapPath
 
         public void LevelCompleted()
         {
+            // Repetir un nivel superado no mueve el progreso.
+            if (LevelPayload.TaskCompleted)
+                return;
+
+            TherapyPlan plan = GetPlanByIndex(_currentLevel);
+
+            if (plan != null)
+                plan.Status = TherapyStatus.Completed;
+
             _lastLevel = _currentLevel;
             _currentLevel++;
+        }
+
+        /// <summary>El paso al nivel siguiente solo se anima una vez.</summary>
+        public void ClearLastLevel()
+        {
+            _lastLevel = -1;
         }
 
         public TherapyPlan GetPlanByIndex(int index)

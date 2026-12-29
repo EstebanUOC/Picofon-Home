@@ -35,6 +35,9 @@ namespace Picofon.Activities.Feedback
             gameObject.SetActive(true);
             gameObject.SetActive(false);
             _itemManager.Init(skill);
+
+            if (transform.Find("Background") is RectTransform background)
+                Picofon.Components.GalaxyAmbience.AddToPanel(background, 0f);
         }
 
         public async UniTask<bool> Show(FeedbackType feedbackType)

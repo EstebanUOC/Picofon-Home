@@ -146,14 +146,14 @@ namespace Picofon.Core.MapPath
 
             // Botón X en la esquina superior derecha del marco.
             float size = Mathf.Clamp(frame.rect.height * 0.32f, 120f, 400f);
-            _closeButton = NewBox("Cerrar video", frame, new Color32(76, 54, 140, 255), size);
+            _closeButton = NewBox("Cerrar video", frame, new Color32(58, 143, 150, 255), size);
             RectTransform close = (RectTransform)_closeButton.transform;
             close.anchorMin = close.anchorMax = new Vector2(1f, 1f);
             close.pivot = new Vector2(0.5f, 0.5f);
             close.anchoredPosition = new Vector2(-size * 0.25f, -size * 0.25f);
             Image border = NewBox("Borde", close, Color.white, size * 0.86f).GetComponent<Image>();
             border.raycastTarget = false;
-            Image inner = NewBox("Fondo", close, new Color32(76, 54, 140, 255), size * 0.74f).GetComponent<Image>();
+            Image inner = NewBox("Fondo", close, new Color32(58, 143, 150, 255), size * 0.74f).GetComponent<Image>();
             inner.raycastTarget = false;
             foreach (float angle in new[] { 45f, -45f })
             {

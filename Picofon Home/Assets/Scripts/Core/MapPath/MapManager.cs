@@ -58,7 +58,8 @@ namespace Picofon.Core.MapPath
             string childId = MapPathPayload.ChildId;
             _conductedById = MapPathPayload.ConductedById;
 
-            _transition.Active();
+            // El cohete también viaja mientras se carga el mapa.
+            _transition.FirstLoad();
 
 #if DEBUG
 
@@ -137,6 +138,7 @@ namespace Picofon.Core.MapPath
             Sequence sequence = _transition.ZoomIn();
 
             _itemManager.RenderLevels(store: LevelDataStore.Instance, sequence: in sequence);
+            LevelDataStore.Instance.ClearLastLevel();
 
             _counter.ShowFixed();
 
@@ -261,6 +263,20 @@ namespace Picofon.Core.MapPath
         {
             TherapyPlan plan = LevelDataStore.Instance.GetPlanByIndex(index);
 
+            LevelCard.Show(
+                config.LevelIcon,
+                index,
+                completed: plan.Status == TherapyStatus.Completed,
+                onPlay: () => StartLevel(config, index)
+            );
+        }
+
+        private void StartLevel(LevelConfig config, int index)
+        {
+            GalaxyJourney.Play(index);
+
+            TherapyPlan plan = LevelDataStore.Instance.GetPlanByIndex(index);
+
             TherapyTemplate template = plan.TherapyTemplate;
 
             if (plan.IsLudicScene)
@@ -275,8 +291,7 @@ namespace Picofon.Core.MapPath
                 };
 
                 LevelPayload.Language = (LanguageID)plan.LanguageId;
-                LevelPayload.IsFinalLevel =
-                    LevelDataStore.Instance.GetLastPlan().TherapyPlanId == plan.TherapyPlanId;
+                LevelPayload.IsFinalLevel = IsFinalLevel(plan);
                 LevelPayload.TaskCompleted = plan.Status == TherapyStatus.Completed;
 
                 SceneManager.LoadScene("LudicScene");
@@ -301,8 +316,7 @@ namespace Picofon.Core.MapPath
             LevelPayload.Skill = (ActivitySkill)template.SkillId;
             LevelPayload.Language = (LanguageID)plan.LanguageId;
 
-            LevelPayload.IsFinalLevel =
-                LevelDataStore.Instance.GetLastPlan().TherapyPlanId == plan.TherapyPlanId;
+            LevelPayload.IsFinalLevel = IsFinalLevel(plan);
 
             LevelPayload.Vowel = plan.Vowel;
 
@@ -333,6 +347,13 @@ namespace Picofon.Core.MapPath
             }
 
             SceneManager.LoadScene(scene);
+        }
+
+        // Repetir el último nivel no debe pedir niveles nuevos.
+        private static bool IsFinalLevel(TherapyPlan plan)
+        {
+            return plan.Status != TherapyStatus.Completed
+                && LevelDataStore.Instance.GetLastPlan().TherapyPlanId == plan.TherapyPlanId;
         }
 
         private async UniTaskVoid SkipBrokenPlan(TherapyPlan plan)

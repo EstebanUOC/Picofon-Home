@@ -18,7 +18,7 @@ namespace Picofon.Core.Auth.Panels
     using UnityEngine.UI;
     using static TMPro.TMP_Dropdown;
 
-    public class UserChildren : MonoBehaviour
+    public class UserChildren : MonoBehaviour, IBackPanel
     {
         #region Constants
 
@@ -135,25 +135,38 @@ namespace Picofon.Core.Auth.Panels
 
             _onAlphaComplete = () => _overlay.gameObject.SetActive(false);
 
-            _backButton.OnClick += () =>
-            {
-                _backButton.Interactable = false;
+            _backButton.OnClick += ShowCenters;
+        }
 
-                _ = Tween
-                    .Alpha(_backButtonImage, startValue: 0f, endValue: 1f, duration: 0.2f)
-                    .OnComplete(() =>
-                    {
-                        _centerContent.SetActive(true);
-                        _childContent.SetActive(false);
-                    });
+        public bool GoBack()
+        {
+            if (_userRole != UserRole.Therapist || !_childContent.activeSelf)
+                return false;
 
-                Vector2 target = new(_contentTransform.sizeDelta.x, HeightCenter);
+            if (_backButton.Interactable)
+                ShowCenters();
 
-                Sequence
-                    .Create()
-                    .Group(Tween.UISizeDelta(_contentTransform, endValue: target, duration: 0.2f))
-                    .Group(Tween.UISizeDelta(_overlayTransform, endValue: target, duration: 0.2f));
-            };
+            return true;
+        }
+
+        private void ShowCenters()
+        {
+            _backButton.Interactable = false;
+
+            _ = Tween
+                .Alpha(_backButtonImage, startValue: 0f, endValue: 1f, duration: 0.2f)
+                .OnComplete(() =>
+                {
+                    _centerContent.SetActive(true);
+                    _childContent.SetActive(false);
+                });
+
+            Vector2 target = new(_contentTransform.sizeDelta.x, HeightCenter);
+
+            Sequence
+                .Create()
+                .Group(Tween.UISizeDelta(_contentTransform, endValue: target, duration: 0.2f))
+                .Group(Tween.UISizeDelta(_overlayTransform, endValue: target, duration: 0.2f));
         }
 
         public void OnEnable()
