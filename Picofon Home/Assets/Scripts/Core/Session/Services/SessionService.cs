@@ -36,12 +36,16 @@ namespace Picofon.Core.Session.Services
 
             try
             {
-                rawResponse = await HttpClientUnity.PostAsyncBytes(
+                rawResponse = await RetryingPost.Send(
                     url: url,
                     data: jsonRequest,
-                    timeoutSeconds: 5,
-                    cancellationToken: token
+                    timeoutSeconds: 8,
+                    token: token
                 );
+            }
+            catch (UnityWebRequestException e) when (RetryingPost.IsRejection(e))
+            {
+                return ApiResult.Fail(ApiError.From(e));
             }
             catch (System.Exception e)
             {
@@ -49,7 +53,10 @@ namespace Picofon.Core.Session.Services
                 return ApiResult.Fail("Network error occurred while creating therapy session.");
             }
 
-            using JsonDocument doc = JsonDocument.Parse(rawResponse);
+            using JsonDocument doc = Parse(rawResponse);
+
+            if (doc == null)
+                return ApiResult.Fail("Invalid response while creating therapy session.");
 
             JsonElement root = doc.RootElement;
 
@@ -64,6 +71,19 @@ namespace Picofon.Core.Session.Services
             }
 
             return ApiResult.Ok();
+        }
+
+        // Una wifi con portal de acceso puede responder con una página web.
+        private static JsonDocument Parse(byte[] response)
+        {
+            try
+            {
+                return JsonDocument.Parse(response);
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
         }
     }
 }

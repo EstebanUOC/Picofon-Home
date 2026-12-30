@@ -1,3 +1,4 @@
+using Picofon.Activities.Feedback;
 using Picofon.Core.MapPath.Services;
 using Picofon.Core.Session.Models;
 using Picofon.Core.Session.Services;
@@ -69,21 +70,27 @@ namespace Picofon.Activities.Basket
             };
         }
 
-        public async UniTask EndSession()
+        /// <returns>false si el resultado no se pudo guardar y el nivel sigue pendiente.</returns>
+        public async UniTask<bool> EndSession()
         {
             // TODO: descoment this
             // if (Application.isEditor)
             //     return;
 
             if (IsReplay)
-                return;
+                return true;
 
             SessionService sessionService = new();
 
             // bulk-v2 guarda los resultados y marca el nivel COMPLETED en la misma
             // transacción. No se hace PATCH antes: el backend rechazaba los
             // resultados de un nivel que ya no estaba ACTIVE (409).
-            await sessionService.CreateTherapySession(_sessionInfo, _sessionResults);
+            bool saved = await ResultSaver.Save(
+                () => sessionService.CreateTherapySession(_sessionInfo, _sessionResults)
+            );
+
+            if (!saved)
+                return false;
 
             LearningRateService learningRateService = new(0);
 
@@ -91,6 +98,8 @@ namespace Picofon.Activities.Basket
                 childId: _sessionInfo.ChildId,
                 therapyPlan: _sessionInfo.TherapyPlanId
             );
+
+            return true;
         }
     }
 }

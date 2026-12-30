@@ -484,11 +484,12 @@ namespace Picofon.Activities.Basket
 
             _fade.Load();
 
-            LevelDataStore.Instance?.LevelCompleted();
+            bool saved = await _sessionManager.EndSession();
 
-            await _sessionManager.EndSession();
+            if (saved)
+                LevelDataStore.Instance?.LevelCompleted();
 
-            if (LevelPayload.IsFinalLevel)
+            if (saved && LevelPayload.IsFinalLevel)
             {
                 MapPathPayload.NextAction = NextAction.CalculateLR;
             }

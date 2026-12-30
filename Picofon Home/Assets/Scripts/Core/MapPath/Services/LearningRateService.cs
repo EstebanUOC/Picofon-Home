@@ -58,11 +58,11 @@ namespace Picofon.Core.MapPath.Services
 
             try
             {
-                rawResponse = await HttpClientUnity.PostAsyncBytes(
+                rawResponse = await RetryingPost.Send(
                     url: url,
                     data: jsonRequest,
                     timeoutSeconds: 5,
-                    cancellationToken: token
+                    token: token
                 );
             }
             catch (System.Exception e)

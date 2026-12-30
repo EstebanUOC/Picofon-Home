@@ -1,3 +1,4 @@
+using Picofon.Activities.Feedback;
 using Picofon.Core.Auth;
 using Picofon.Core.MapPath;
 using Picofon.Core.Network;
@@ -252,20 +253,23 @@ namespace Picofon.Activities
 
             LudicSceneService service = new(0);
 
-            ApiResult<LudicSceneResultData> result = await service.PostResult(
-                _planId,
-                new LudicSceneResultRequest
-                {
-                    ShotsUsed = _shotsUsed,
-                    FriendsFreed = _cloudManager.FriendsFreed,
-                    DurationSeconds = Time.time - _startTime,
-                }
-            );
+            LudicSceneResultRequest request = new()
+            {
+                ShotsUsed = _shotsUsed,
+                FriendsFreed = _cloudManager.FriendsFreed,
+                DurationSeconds = Time.time - _startTime,
+            };
 
-            if (!result.Success)
+            bool saved = await ResultSaver.Save(async () =>
+            {
+                ApiResult<LudicSceneResultData> result = await service.PostResult(_planId, request);
+                return new ApiResult(result.Success, result.Message, result.Error);
+            });
+
+            if (!saved)
             {
                 // El plan sigue ACTIVE: el niño podrá volver a jugarla.
-                PerformanceLog.LogError($"[Ludic] No se pudo guardar el resultado: {result.Message}");
+                return;
             }
 
             LevelDataStore.Instance?.LevelCompleted();

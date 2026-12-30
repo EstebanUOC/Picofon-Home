@@ -90,12 +90,16 @@ namespace Picofon.Activities
 
             try
             {
-                raw = await HttpClientUnity.PostAsyncBytes(
+                raw = await RetryingPost.Send(
                     url: $"{_url}/{planId}/result",
                     data: JsonHelper.ToBytes(in request),
-                    timeoutSeconds: 10,
-                    cancellationToken: token
+                    timeoutSeconds: 8,
+                    token: token
                 );
+            }
+            catch (UnityWebRequestException e) when (RetryingPost.IsRejection(e))
+            {
+                return ApiResult<LudicSceneResultData>.Fail(ApiError.From(e));
             }
             catch (System.Exception e)
             {
