@@ -430,8 +430,9 @@ namespace Picofon.Activities.Segmentation
 
             _menuTransform.anchoredPosition = new Vector2(-200, _menuTransform.anchoredPosition.y);
 
-            _papirusTransform.localScale = Vector3.one * 1.4f;
-            _papirusTransform.localPosition = Vector3.zero;
+            // Grande, pero sin tocar el contador ni la barra de progreso en 16:9.
+            _papirusTransform.localScale = Vector3.one * 1.3f;
+            _papirusTransform.localPosition = new Vector3(0f, -0.5f, 0f);
 
             _buttonsTransform.localPosition = new Vector3(
                 _buttonsTransform.localPosition.x,
